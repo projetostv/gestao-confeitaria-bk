@@ -86,16 +86,18 @@ function telaMercados(){
   const menorPorNome={}; ps.forEach(p=>{if(!menorPorNome[p.nome]||p.preco<menorPorNome[p.nome])menorPorNome[p.nome]=p.preco});
   const ativos=(filtros.promo?1:0)+(filtros.ordem!=="menor"?1:0);
   const iniciais=m=>m.split(" ").filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase();
+  const CORES_MERC={"Atacadão":"#e30613","Assaí Atacadista":"#f26522","Rede Uniforça":"#7b2d8b","Mix Mateus":"#0057a8","Supermercado Guará":"#009444","Supermercado Cometa":"#d81b6f","Center Box":"#f5a800"};
+  const corMerc=m=>CORES_MERC[m]||"#17110e";
   $("#conteudo").innerHTML=`<div class="mercados">
   <div class="merc-cab"><span class="merc-ico">${ICO["Mercados"]}</span><div><h2>Mercados</h2>
   <p class="sub">${ps.length} produtos de confeitaria com preço real, separados por supermercado · atualizado em ${MERCADOS_ATUALIZADO}. Todo card tem foto, preço, rede e fonte — nenhum item sem preço nem com foto de outro produto.</p></div></div>
   <div class="busca merc-busca"><input id="busca" placeholder="Buscar produto de confeitaria…" value="${busca}">
   <button class="btn" onclick="buscar()">Buscar</button>
   <button class="btn sec" onclick="abrirFiltros()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9v3H4zM17 7h3v3h-3zM4 14h3v3H4zM11 14h9v3h-9z"/></svg> Filtros${ativos?" ("+ativos+")":""}</button></div>
-  <div class="fileira"><button class="chip mercado ${mercadoSel==="Todos"?"ativo":""}" onclick="selMercado('Todos')"><span class="sigla">T</span><span>Todos os mercados<small>${ps.length} com preço</small></span></button>
-  ${mercados.map(m=>`<button class="chip mercado ${mercadoSel===m?"ativo":""}" onclick="selMercado('${m}')"><span class="sigla">${iniciais(m)}</span><span>${m}<small>${ps.filter(p=>p.mercado===m).length} com preço</small></span></button>`).join("")}</div>
+  <div class="filtros-lado"><div class="fileira"><button class="chip mercado ${mercadoSel==="Todos"?"ativo":""}" onclick="selMercado('Todos')"><span class="sigla" style="background:#17110e;color:#ffc400">T</span><span>Todos os mercados<small>${ps.length} com preço</small></span></button>
+  ${mercados.map(m=>`<button class="chip mercado ${mercadoSel===m?"ativo":""}" onclick="selMercado('${m}')"><span class="sigla" style="background:${corMerc(m)};color:#fff">${iniciais(m)}</span><span>${m}<small>${ps.filter(p=>p.mercado===m).length} com preço</small></span></button>`).join("")}</div>
   <div class="fileira"><button class="chip ${catSel==="Tudo de confeitaria"?"ativo":""}" onclick="selCat('Tudo de confeitaria')">Tudo de confeitaria</button>
-  ${CATEGORIAS.map(c=>`<button class="chip ${catSel===c?"ativo":""}" onclick="selCat('${c}')">${c} <b>${ps.filter(p=>p.categoria===c).length||""}</b></button>`).join("")}</div>
+  ${CATEGORIAS.map(c=>`<button class="chip ${catSel===c?"ativo":""}" onclick="selCat('${c}')">${c} <b>${ps.filter(p=>p.categoria===c).length||""}</b></button>`).join("")}</div></div>
   <div class="tempo-real">
     ${carregandoAoVivo?'<p class="fonte"><span class="ponto espera"></span> Consultando preços ao vivo no Atacadão Fortaleza…</p>'
       :aoVivoInfo?`<p class="fonte"><span class="ponto vivo"></span> <b>${aoVivoInfo.total} preços em tempo real</b> (Atacadão ${esc(aoVivoInfo.filiais.join(", "))}) consultados em ${new Date(aoVivoInfo.consultadoEm).toLocaleString("pt-BR")}.</p>`
