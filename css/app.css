@@ -80,3 +80,30 @@ main{margin:0;padding:78px 14px 110px}.cards{grid-template-columns:repeat(auto-f
 .prod-acoes button{border:1px solid #f0c9a8;background:#fff;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;color:#17110e}
 .prod-acoes button:hover{border-color:#e30613;color:#e30613}
 @media(max-width:640px){.prod-grid{grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px}.prod-corpo{padding:12px}.prod-corpo h3{font-size:16px}.prod-obs{-webkit-line-clamp:2;font-size:12px}.prod-preco{font-size:17px}.prod-rodape{flex-direction:column;align-items:flex-start}}
+
+/* Design geral bonito */
+h2{font-size:30px;margin:0 0 4px;color:#17110e}
+.sub{color:#6b5a4e}
+.card{border-radius:20px}
+.painel{border-radius:24px;padding:26px;box-shadow:0 24px 60px #0005}
+.painel h3{margin:0 0 6px;font-size:22px}
+.painel input,.painel select,.painel textarea{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #f0c9a8;border-radius:12px;font-size:15px;background:#fff}
+.painel textarea{min-height:76px;resize:vertical}
+.form-acoes{display:flex;gap:10px;margin-top:20px}
+.form-acoes .btn{flex:1;justify-content:center}
+#nav button{position:relative}
+.nav-badge{position:absolute;top:6px;right:10px;background:#e30613;color:#fff;font-size:11px;font-weight:800;border-radius:999px;min-width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
+.inicio-hero{background:#17110e;color:#fff;border-radius:24px;padding:26px;display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.inicio-hero img{width:150px}
+.inicio-hero h2{color:#fff}
+.inicio-hero .sub{color:#f6e7d2;margin:4px 0 0}
+.inicio-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.inicio-card{background:#fff;border:1px solid #f0ddc4;border-radius:20px;padding:20px;box-shadow:0 6px 18px #e3061312;display:flex;flex-direction:column;gap:6px}
+.inicio-card .num{font-size:34px;font-weight:800;color:#e30613;line-height:1}
+.inicio-card h3{margin:0;font-size:18px}
+.inicio-card .btn{margin-top:auto;align-self:flex-start}
+.lista-vazia{background:#fff;border:1px dashed #f0c9a8;border-radius:20px;padding:34px;text-align:center;color:#6b5a4e}
+.item-card{background:#fff;border:1px solid #f0ddc4;border-radius:20px;padding:18px;box-shadow:0 6px 18px #e3061312;display:flex;flex-direction:column;gap:6px}
+.item-card h3{margin:0}
+.item-card .prod-rodape{margin-top:auto}
+.status-selo{display:inline-block;background:#fff6e9;border:1px solid #f0c9a8;color:#b3001b;font-size:11px;font-weight:800;border-radius:999px;padding:3px 10px;align-self:flex-start}

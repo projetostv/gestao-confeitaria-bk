@@ -65,7 +65,8 @@ window.salvarWorker=()=>{
   const v=$("#workerUrl").value.trim().replace(/\/$/,"");
   gravar("bk-worker-url",v); jaBuscouAoVivo=true; buscarAoVivo("");
 };
-function nav(){ $("#nav").innerHTML=ABAS.map(n=>`<button class="${aba===n?"ativo":""}" onclick="ir('${n}')">${ICO[n]}<span>${n}</span></button>`).join(""); }
+function nav(){const q=Object.values(carrinho).reduce((a,b)=>a+b,0);
+$("#nav").innerHTML=ABAS.map(n=>`<button class="${aba===n?"ativo":""}" onclick="ir('${n}')">${ICO[n]}<span>${n}</span>${n==="Carrinho"&&q?`<span class="nav-badge">${q}</span>`:""}</button>`).join("");}
 window.ir=n=>{aba=n;location.hash=norm(n);render();window.scrollTo(0,0)};
 function barra(){
   const itens=Object.entries(carrinho); const q=itens.reduce((a,[,v])=>a+v,0);
@@ -170,12 +171,12 @@ function telaCarrinho(){
   const ps=produtosValidos(); const itens=Object.entries(carrinho).map(([id,q])=>({p:ps.find(x=>x.id===id),q})).filter(x=>x.p);
   const total=itens.reduce((a,x)=>a+x.p.preco*x.q,0);
   const porMercado={}; itens.forEach(x=>{(porMercado[x.p.mercado]??=[]).push(x)});
-  $("#conteudo").innerHTML=`<h2>Carrinho</h2><p class="sub">Itens separados por supermercado, total sempre fechado.</p>
+  $("#conteudo").innerHTML=`<div class="cat-cab"><span class="merc-ico">${ICO["Carrinho"]}</span><div><h2 style="margin:0">Carrinho</h2><p class="sub" style="margin:2px 0 0">Vinculado aos Mercados: separou por supermercado, total sempre fechado.</p></div></div>
   ${itens.length?Object.entries(porMercado).map(([m,xs])=>`<h3>${m}</h3><div class="cards">
     ${xs.map(x=>cardProduto(x.p,false)).join("")}</div>
     <p>Subtotal ${m}: <b>${dinheiro(xs.reduce((a,x)=>a+x.p.preco*x.q,0))}</b></p>`).join("")
     +`<h3>Total estimado: ${dinheiro(total)}</h3><button class="btn" onclick="ir('Análise')">Ver análise de onde comprar</button>`
-  :`<div class="vazio">Carrinho vazio. <button class="btn" onclick="ir('Mercados')">Ir aos Mercados</button></div>`}`;
+  :`<div class="lista-vazia" style="margin-top:16px"><h3>Carrinho vazio</h3><p>Escolha os produtos na aba Mercados e eles caem aqui, separados por supermercado.</p><button class="btn" onclick="ir('Mercados')">Ir aos Mercados</button></div>`}`;
 }
 function telaAnalise(){
   const ps=produtosValidos(); const itens=Object.entries(carrinho).map(([id,q])=>({p:ps.find(x=>x.id===id),q})).filter(x=>x.p);
@@ -194,22 +195,65 @@ function telaAnalise(){
   <h3>Total no carrinho: ${dinheiro(totalAtual)} · comprando no mais barato: ${dinheiro(totalMelhor)} · economia ${dinheiro(totalAtual-totalMelhor)}</h3>`;
 }
 function listaSimples(titulo,sub,itens,chave,campos){
-  $("#conteudo").innerHTML=`<h2>${titulo}</h2><p class="sub">${sub}</p>
-  <div class="cards">${itens.map((x,i)=>`<article class="card">${x.foto?`<img loading="lazy" src="${esc(x.foto)}" alt="${esc(x.nome||"")}">`:""}${x.categoria?`<span class="selo">${esc(x.categoria)}</span>`:""}<h3>${x.nome||x.cliente||"Item"}</h3>
-    ${campos.map(c=>`<p class="fonte">${c}: ${x[c]??""}</p>`).join("")}
-    ${x.preco!==undefined?`<p class="preco">${x.precoLabel||(x.preco>0?dinheiro(x.preco):"preço a cadastrar")}</p>`:""}
-    <button class="btn sec" onclick="remover('${chave}',${i})">Remover</button></article>`).join("")||'<div class="vazio">Nada cadastrado ainda.</div>'}</div>
-  <p><button class="btn" onclick="adicionar('${chave}')">+ Adicionar</button></p>`;
+  $("#conteudo").innerHTML=`<div class="cat-cab"><span class="merc-ico">${ICO[titulo]||ICO["Catálogo"]}</span><div><h2 style="margin:0">${titulo}</h2><p class="sub" style="margin:2px 0 0">${sub}</p></div></div>
+  ${itens.length?`<div class="inicio-grid" style="margin-top:16px">${itens.map((x,i)=>`<article class="item-card">
+    ${x.status?`<span class="status-selo">${esc(x.status)}</span>`:""}
+    <h3>${esc(x.nome||x.cliente||"Item")}</h3>
+    ${x.obs?`<p class="prod-obs" style="-webkit-line-clamp:4">${esc(x.obs)}</p>`:""}
+    <div class="prod-rodape">${x.preco!==undefined?`<span class="prod-preco">${x.preco>0?dinheiro(x.preco):"—"}</span>`:"<span></span>"}
+    <span class="prod-acoes"><button onclick="editarItem('${chave}',${i})">Editar</button><button onclick="remover('${chave}',${i})">Remover</button></span></div>
+  </article>`).join("")}</div>`
+  :`<div class="lista-vazia" style="margin-top:16px"><h3>Nada por aqui ainda</h3><p>Adicione o primeiro item no botão abaixo.</p></div>`}
+  <p style="margin-top:20px"><button class="btn" onclick="adicionar('${chave}')">+ Adicionar</button></p>`;
 }
-window.remover=(chave,i)=>{const m={catalogo,pedidos,caixa,receitas,promos};m[chave].splice(i,1);gravar("bk-"+chave,m[chave]);render()};
-window.adicionar=chave=>{
-  const nome=prompt("Nome:"); if(!nome)return;
-  const m={catalogo,pedidos,caixa,receitas,promos};
-  const item={nome};
-  if(chave==="catalogo"||chave==="caixa"){const v=parseFloat(prompt("Valor (R$):","0"));item.preco=isNaN(v)?0:v}
-  if(chave==="pedidos")item.status=prompt("Status:","Novo");
-  m[chave].push(item);gravar("bk-"+chave,m[chave]);render();
+
+
+const FORMULARIOS={
+ catalogo:{titulo:"Produto",campos:[["nome","Nome do produto","text"],["categoria","Categoria","text"],["preco","Preço (R$)","number"],["obs","Observação (tamanhos, sabores…)","textarea"]]},
+ pedidos:{titulo:"Pedido",campos:[["nome","Cliente","text"],["obs","O que pediu","textarea"],["status","Status","select:Novo,Em produção,Pronto,Entregue,Cancelado"],["preco","Valor (R$)","number"]]},
+ caixa:{titulo:"Lançamento",campos:[["nome","Descrição","text"],["status","Tipo","select:Entrada,Saída"],["preco","Valor (R$)","number"]]},
+ receitas:{titulo:"Receita",campos:[["nome","Nome da receita","text"],["obs","Ingredientes e modo de preparo","textarea"]]},
+ promos:{titulo:"Promoção",campos:[["nome","Nome da promoção","text"],["obs","Detalhes","textarea"]]}
 };
+function abrirFormulario(chave,indice){
+  const f=FORMULARIOS[chave]; const m={catalogo,pedidos,caixa,receitas,promos};
+  const x=indice===undefined?{}:m[chave][indice];
+  const g=$("#gaveta"); g.hidden=false;
+  g.innerHTML=`<div class="painel"><h3>${indice===undefined?"Adicionar":"Editar"} ${f.titulo.toLowerCase()}</h3>
+  ${f.campos.map(([campo,rotulo,tipo])=>{
+    const v=esc(x[campo]??"");
+    if(tipo.startsWith("select:"))return `<label>${rotulo}</label><select id="f-${campo}">${tipo.slice(7).split(",").map(o=>`<option ${o===x[campo]?"selected":""}>${o}</option>`).join("")}</select>`;
+    if(tipo==="textarea")return `<label>${rotulo}</label><textarea id="f-${campo}">${v}</textarea>`;
+    return `<label>${rotulo}</label><input id="f-${campo}" type="${tipo}" ${tipo==="number"?'step="0.01" min="0"':""} value="${v}">`;
+  }).join("")}
+  <div class="form-acoes"><button class="btn sec" onclick="fechar()">Cancelar</button>
+  <button class="btn" onclick="salvarFormulario('${chave}',${indice===undefined?"undefined":indice})">Salvar</button></div></div>`;
+  const primeiro=g.querySelector("input,textarea,select"); if(primeiro)primeiro.focus();
+}
+window.salvarFormulario=(chave,indice)=>{
+  const f=FORMULARIOS[chave]; const m={catalogo,pedidos,caixa,receitas,promos};
+  const item=indice===undefined?{}:{...m[chave][indice]};
+  f.campos.forEach(([campo,,tipo])=>{
+    const el=document.querySelector("#f-"+campo); if(!el)return;
+    item[campo]=tipo==="number"?(parseFloat(el.value)||0):el.value.trim();
+  });
+  if(!item.nome){alert("Preencha o nome.");return}
+  if(chave==="catalogo")item.precoLabel=dinheiro(item.preco||0);
+  if(indice===undefined)m[chave].push(item); else m[chave][indice]=item;
+  gravar("bk-"+chave,m[chave]); fechar(); render();
+};
+window.adicionar=chave=>abrirFormulario(chave);
+window.editarItem=(chave,i)=>abrirFormulario(chave,i);
+window.editarCatalogo=i=>abrirFormulario("catalogo",i);
+window.remover=(chave,i)=>{
+  const m={catalogo,pedidos,caixa,receitas,promos}; const x=m[chave][i];
+  const g=$("#gaveta"); g.hidden=false;
+  g.innerHTML=`<div class="painel" style="text-align:center"><h3>Remover?</h3>
+  <p class="sub">“${esc(x.nome||x.cliente||"Item")}” sai da lista. Isso vale em todos os aparelhos.</p>
+  <div class="form-acoes"><button class="btn sec" onclick="fechar()">Cancelar</button>
+  <button class="btn" onclick="confirmarRemover('${chave}',${i})">Remover</button></div></div>`;
+};
+window.confirmarRemover=(chave,i)=>{const m={catalogo,pedidos,caixa,receitas,promos};m[chave].splice(i,1);gravar("bk-"+chave,m[chave]);fechar();render()};
 
 function telaCatalogo(){
   const cats=["Tudo",...new Set(catalogo.map(x=>x.categoria).filter(Boolean))];
@@ -224,11 +268,6 @@ function telaCatalogo(){
     <span class="prod-acoes"><button onclick="editarCatalogo(${i})">Editar</button><button onclick="remover('catalogo',${i})">Remover</button></span></div></div></article>`).join("")||'<div class="vazio">Nenhum produto nesta categoria.</div>'}</div>
   <p style="margin-top:20px"><button class="btn" onclick="adicionar('catalogo')">+ Adicionar produto</button></p>`;
 }
-window.editarCatalogo=i=>{
-  const x=catalogo[i]; const nome=prompt("Nome do produto:",x.nome); if(!nome)return;
-  const v=parseFloat(prompt("Preço (R$):",x.preco)); if(!isNaN(v)){x.preco=v;x.precoLabel=dinheiro(v)}
-  x.nome=nome; gravar("bk-catalogo",catalogo); render();
-};
 function render(){
   nav(); barra();
   if(aba==="Mercados")return telaMercados();
@@ -240,16 +279,15 @@ function render(){
   if(aba==="Receitas")return listaSimples("Receitas","Receitas e custos — só itens com preço entram no custo.",receitas,"receitas",[]);
   if(aba==="Promoções")return listaSimples("Promoções","Promoções da loja.",promos,"promos",[]);
   const ps=produtosValidos();
-  $("#conteudo").innerHTML=`<h2>Início</h2><p class="sub">${LOJA.nome} · ${LOJA.slogan}</p>
-  <div class="cards">
-    <article class="card"><h3>Loja</h3><p class="fonte">${LOJA.endereco}<br>${LOJA.horario}<br>WhatsApp ${LOJA.whatsapp} · Instagram ${LOJA.instagram}<br>Aceita ${LOJA.pagamentos}</p></article>
-    <article class="card"><h3>Prazos de encomenda</h3><p class="fonte">${LOJA.prazos}</p></article>
-  </div>
-  <div class="cards">
-    <article class="card"><h3>Mercados</h3><p class="preco">${ps.length}</p><p class="fonte">produtos com foto e preço real · atualizado em ${MERCADOS_ATUALIZADO}</p><button class="btn" onclick="ir('Mercados')">Ver prateleira</button></article>
-    <article class="card"><h3>Pedidos</h3><p class="preco">${pedidos.length}</p><button class="btn sec" onclick="ir('Pedidos')">Abrir</button></article>
-    <article class="card"><h3>Catálogo</h3><p class="preco">${catalogo.length}</p><button class="btn sec" onclick="ir('Catálogo')">Abrir</button></article>
-    <article class="card"><h3>Carrinho</h3><p class="preco">${Object.values(carrinho).reduce((a,b)=>a+b,0)}</p><button class="btn sec" onclick="ir('Carrinho')">Abrir</button></article>
+  const qCarrinho=Object.values(carrinho).reduce((a,b)=>a+b,0);
+  const totalCarrinho=Object.entries(carrinho).reduce((a,[id,q])=>{const pr=ps.find(x=>x.id===id);return a+(pr?pr.preco*q:0)},0);
+  $("#conteudo").innerHTML=`<div class="inicio-hero"><img src="assets/logo-bk.png" alt="B&K">
+    <div><h2>${LOJA.nome}</h2><p class="sub">${LOJA.slogan}<br>${LOJA.endereco} · ${LOJA.horario}<br>WhatsApp ${LOJA.whatsapp} · Instagram ${LOJA.instagram} · Aceita ${LOJA.pagamentos}</p></div></div>
+  <div class="inicio-grid">
+    <article class="inicio-card"><h3>Mercados</h3><span class="num">${ps.length}</span><p class="fonte">produtos com foto e preço real · atualizado em ${MERCADOS_ATUALIZADO}</p><button class="btn" onclick="ir('Mercados')">Ver prateleira</button></article>
+    <article class="inicio-card"><h3>Carrinho</h3><span class="num">${qCarrinho}</span><p class="fonte">${qCarrinho?dinheiro(totalCarrinho)+" separados por supermercado":"vazio — escolha nos Mercados"}</p><button class="btn sec" onclick="ir('Carrinho')">Abrir carrinho</button></article>
+    <article class="inicio-card"><h3>Catálogo</h3><span class="num">${catalogo.length}</span><p class="fonte">produtos do site, com os preços das tabelas</p><button class="btn sec" onclick="ir('Catálogo')">Abrir catálogo</button></article>
+    <article class="inicio-card"><h3>Pedidos</h3><span class="num">${pedidos.length}</span><p class="fonte">${LOJA.prazos}</p><button class="btn sec" onclick="ir('Pedidos')">Abrir pedidos</button></article>
   </div>`;
 }
 
