@@ -46,6 +46,19 @@ async function buscarAoVivo(termo){
   carregandoAoVivo=false; if(aba==="Mercados")render();
 }
 window.atualizarAoVivo=()=>buscarAoVivo("");
+let jaBuscouJornais=false;
+async function buscarJornais(){
+  const base=workerUrl(); if(!base) return;
+  try{
+    const r=await fetch(base+"/jornais"); if(!r.ok) return;
+    const d=await r.json();
+    if(d.itens&&d.itens.length){
+      window.MERCADOS=window.MERCADOS.filter(p=>!p.id.startsWith("j-")).concat(d.itens);
+      if(d.atualizadoEm) window.MERCADOS_ATUALIZADO=d.atualizadoEm;
+      if(aba==="Mercados")render();
+    }
+  }catch(e){}
+}
 window.salvarWorker=()=>{
   const v=$("#workerUrl").value.trim().replace(/\/$/,"");
   gravar("bk-worker-url",v); jaBuscouAoVivo=true; buscarAoVivo("");
@@ -71,12 +84,13 @@ function cardProduto(p,menor){
     ? `consultado ao vivo em ${new Date(p.consultadoEm).toLocaleString("pt-BR")} · ${esc(p.filial||"")}`
     : `preço conferido em ${MERCADOS_ATUALIZADO} · válido até ${p.validade.split("-").reverse().join("/")}`;
   return `<article class="card">${p.tempoReal?'<span class="selo vivo">TEMPO REAL</span>':""}${menor?'<span class="selo">MAIS BARATO AQUI</span>':""}
-  <img loading="lazy" src="${esc(p.foto)}" alt="${esc(p.nome)}">
+  ${p.recorte?`<div class="foto-recorte" role="img" aria-label="${esc(p.nome)}" style="background-image:url('${esc(p.recorte.url)}');background-position:${p.recorte.x}% ${p.recorte.y}%"></div>`:`<img loading="lazy" src="${esc(p.foto)}" alt="${esc(p.nome)}">`}
   <h3>${esc(p.nome)}</h3><p class="fonte">${esc(p.mercado)} · ${esc(p.fonte)}<br>${quando} · <a href="${esc(p.url)}" target="_blank" rel="noopener">abrir na fonte</a></p>
-  <p class="preco">${dinheiro(p.preco)}</p>${p.precoAtacado?`<p class="fonte">atacado: ${dinheiro(p.precoAtacado)}</p>`:""}${qtdBtn(p)}</article>`;
+  <p class="preco">${dinheiro(p.preco)}</p>${p.precoAtacado?`<p class="fonte">${esc(p.atacadoNota||"atacado")}: ${dinheiro(p.precoAtacado)}</p>`:""}${qtdBtn(p)}</article>`;
 }
 function telaMercados(){
   if(!jaBuscouAoVivo){jaBuscouAoVivo=true;if(workerUrl())buscarAoVivo("")}
+  if(!jaBuscouJornais){jaBuscouJornais=true;buscarJornais()}
   let ps=produtosValidos();
   const mercados=[...new Set(ps.map(p=>p.mercado))];
   let lista=ps.filter(p=>(mercadoSel==="Todos"||p.mercado===mercadoSel)
