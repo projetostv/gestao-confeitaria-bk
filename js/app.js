@@ -424,9 +424,10 @@ window.abrirProduto = indice => {
     <h3>${indice === undefined ? "Adicionar produto" : "Editar produto"}</h3>
     <label>Nome do produto</label><input id="pr-nome" value="${esc(x.nome || "")}">
     <label>Categoria (seção do site)</label>
-    <select id="pr-categoria">${[...new Set([...catalogo.map(c=>c.categoria).filter(Boolean),
+    <input id="pr-categoria" list="pr-categorias" value="${esc(x.categoria || "")}" placeholder="Comece a digitar ou escolha uma que já tem">
+    <datalist id="pr-categorias">${[...new Set([...catalogo.map(c=>c.categoria).filter(Boolean),
       "Tortas personalizadas","Naked & Bento","Kits de festa","Salgados","Doces & trufas","Complementos"])]
-      .map(c=>`<option ${c===x.categoria?"selected":""}>${esc(c)}</option>`).join("")}</select>
+      .map(c=>`<option value="${esc(c)}"></option>`).join("")}</datalist>
     <label>Preço inicial (R$) — aparece como "a partir de"</label>
     <input id="pr-preco" type="number" step="0.01" min="0" value="${x.preco || ""}">
     <label>Descrição (texto do site)</label>
