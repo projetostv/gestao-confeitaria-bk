@@ -210,7 +210,7 @@ function listaSimples(titulo,sub,itens,chave,campos){
 
 const FORMULARIOS={
  catalogo:{titulo:"Produto",campos:[["nome","Nome do produto","text"],["categoria","Categoria","text"],["preco","Preço (R$)","number"],["obs","Observação (tamanhos, sabores…)","textarea"]]},
- pedidos:{titulo:"Pedido",campos:[["nome","Cliente","text"],["obs","O que pediu","textarea"],["status","Status","select:Novo,Em produção,Pronto,Entregue,Cancelado"],["preco","Valor (R$)","number"]]},
+ pedidos:{titulo:"Pedido",campos:[["nome","Cliente","text"],["obs","O que pediu","textarea"],["tipo","Como recebe","select:Delivery,Retirada"],["status","Status","select:Novo,Em produção,Pronto,Entregue,Cancelado"],["preco","Valor (R$)","number"]]},
  caixa:{titulo:"Lançamento",campos:[["nome","Descrição","text"],["status","Tipo","select:Entrada,Saída"],["preco","Valor (R$)","number"]]},
  receitas:{titulo:"Receita",campos:[["nome","Nome da receita","text"],["obs","Ingredientes e modo de preparo","textarea"]]},
  promos:{titulo:"Promoção",campos:[["nome","Nome da promoção","text"],["obs","Detalhes","textarea"]]}
@@ -280,6 +280,43 @@ window.remover=(chave,i)=>{
 };
 window.confirmarRemover=(chave,i)=>{const m={catalogo,pedidos,caixa,receitas,promos};m[chave].splice(i,1);gravar("bk-"+chave,m[chave]);fechar();render()};
 
+
+let filtroPedidos = "Todos", buscaPedidos = "";
+let configLoja = ler("bk-config", {aceitarPedidos:true, tempoEstimado:"", pedidoMinimo:0});
+window.filtrarPedidos = f => { filtroPedidos = f; render(); };
+window.buscarPedidos = v => { buscaPedidos = v; const el=$("#busca-pedidos"); const pos=el?el.selectionStart:0; render(); const n=$("#busca-pedidos"); if(n){n.focus(); n.setSelectionRange(pos,pos);} };
+window.alternarAceitar = () => { configLoja.aceitarPedidos = !configLoja.aceitarPedidos; gravar("bk-config", configLoja); render(); };
+function telaPedidos(){
+  const lista = pedidos.map((x,i)=>({...x,i})).filter(x =>
+    (filtroPedidos==="Todos" || (x.tipo||"Delivery")===filtroPedidos) &&
+    (!buscaPedidos || (x.nome+" "+(x.obs||"")).toLowerCase().includes(buscaPedidos.toLowerCase())));
+  const filtroBtn = f => `<button class="filtro-ped ${filtroPedidos===f?"ativo":""}" onclick="filtrarPedidos('${f}')">${f==="Delivery"?ICO["Carrinho"]:f==="Retirada"?ICO["Catálogo"]:""}${f}</button>`;
+  $("#conteudo").innerHTML = `
+  <div class="ped-cab"><h2>Meus pedidos</h2>
+    <span style="display:flex;gap:10px"><button class="btn sec" onclick="render()">${ICO["Análise"]} Atualizar</button>
+    <button class="btn" onclick="adicionar('pedidos')">+ Novo pedido</button></span></div>
+  <div class="ped-barra">
+    <div class="ped-filtros">${filtroBtn("Todos")}${filtroBtn("Delivery")}${filtroBtn("Retirada")}</div>
+    <input id="busca-pedidos" class="ped-busca" placeholder="Busque por cliente ou número do pedido" value="${esc(buscaPedidos)}" oninput="buscarPedidos(this.value)">
+  </div>
+  <div class="ped-config">
+    <span>Tempo estimado: <b>${esc(configLoja.tempoEstimado||"não definido")}</b></span>
+    <span>Pedido mínimo: <b>${dinheiro(configLoja.pedidoMinimo||0)}</b></span>
+    <span class="ped-aceitar"><button class="interruptor ${configLoja.aceitarPedidos?"ligado":""}" onclick="alternarAceitar()" aria-label="Aceitar pedidos no site"><span></span></button>
+    <b>Aceitar pedidos no site</b></span>
+  </div>
+  ${lista.length ? `<div class="inicio-grid" style="margin-top:16px">${lista.map(x=>`
+    <article class="item-card">
+      <span class="status-selo">${esc(x.status||"Novo")} · ${esc(x.tipo||"Delivery")}</span>
+      <h3>${esc(x.nome)}</h3>
+      ${x.obs?`<p class="prod-obs" style="-webkit-line-clamp:4">${esc(x.obs)}</p>`:""}
+      <div class="prod-rodape"><span class="prod-preco">${x.preco>0?dinheiro(x.preco):"—"}</span>
+      <span class="prod-acoes"><button onclick="editarItem('pedidos',${x.i})">Editar</button><button onclick="remover('pedidos',${x.i})">Remover</button></span></div>
+    </article>`).join("")}</div>`
+  : `<div class="lista-vazia" style="margin-top:16px">${ICO["Pedidos"]}<p>Nenhum pedido ainda.</p>
+     <p class="fonte">${esc(LOJA.prazos)}</p></div>`}`;
+}
+
 function telaCatalogo(){
   const cats=["Tudo",...new Set(catalogo.map(x=>x.categoria).filter(Boolean))];
   const lista=catalogo.map((x,i)=>({x,i})).filter(({x})=>catLoja==="Tudo"||x.categoria===catLoja);
@@ -299,7 +336,7 @@ function render(){
   if(aba==="Carrinho")return telaCarrinho();
   if(aba==="Análise")return telaAnalise();
   if(aba==="Catálogo")return telaCatalogo();
-  if(aba==="Pedidos")return listaSimples("Pedidos","Encomendas da B&K. "+LOJA.prazos+".",pedidos,"pedidos",["status"]);
+  if(aba==="Pedidos")return telaPedidos();
   if(aba==="Caixa")return listaSimples("Caixa","Entradas e saídas.",caixa,"caixa",[]);
   if(aba==="Receitas")return listaSimples("Receitas","Receitas e custos — só itens com preço entram no custo.",receitas,"receitas",[]);
   if(aba==="Promoções")return listaSimples("Promoções","Promoções da loja.",promos,"promos",[]);
@@ -317,7 +354,7 @@ function render(){
 }
 
 // ===== Banco (Supabase): tudo salvo na nuvem, igual à barbearia =====
-const CHAVES_SYNC=["bk-catalogo","bk-pedidos","bk-caixa","bk-receitas","bk-promos","bk-carrinho","bk-manual"];
+const CHAVES_SYNC=["bk-catalogo","bk-pedidos","bk-config","bk-caixa","bk-receitas","bk-promos","bk-carrinho","bk-manual"];
 let sb=null, salvandoBanco=null;
 function estadoBanco(txt){const e=document.querySelector("#estadoBanco");if(e)e.textContent=txt}
 async function sincronizarBanco(){
@@ -350,7 +387,7 @@ async function carregarDoBanco(){
   if(data&&data.dados&&Object.keys(data.dados).length){
     CHAVES_SYNC.forEach(k=>{if(data.dados[k]!==undefined)localStorage.setItem(k,JSON.stringify(data.dados[k]))});
     carrinho=ler("bk-carrinho",{});manual=ler("bk-manual",[]);catalogo=ler("bk-catalogo",LOJA.catalogoInicial);
-    pedidos=ler("bk-pedidos",[]);caixa=ler("bk-caixa",[]);receitas=ler("bk-receitas",[]);promos=ler("bk-promos",[]);
+    pedidos=ler("bk-pedidos",[]);configLoja=ler("bk-config",configLoja);caixa=ler("bk-caixa",[]);receitas=ler("bk-receitas",[]);promos=ler("bk-promos",[]);
     estadoBanco("Tudo salvo na nuvem");
   }else{estadoBanco("Tudo salvo na nuvem");salvarNoBanco()}
   render();

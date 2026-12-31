@@ -107,3 +107,19 @@ h2{font-size:30px;margin:0 0 4px;color:#17110e}
 .item-card h3{margin:0}
 .item-card .prod-rodape{margin-top:auto}
 .status-selo{display:inline-block;background:#fff6e9;border:1px solid #f0c9a8;color:#b3001b;font-size:11px;font-weight:800;border-radius:999px;padding:3px 10px;align-self:flex-start}
+
+/* Meus pedidos (padrão gestão central, cores B&K) */
+.ped-cab{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.ped-barra{display:flex;gap:14px;flex-wrap:wrap;margin-top:16px}
+.ped-filtros{display:flex;background:#fff;border:1px solid #f0ddc4;border-radius:14px;padding:4px;gap:4px}
+.filtro-ped{border:0;background:transparent;padding:9px 16px;border-radius:10px;font-weight:700;color:#6b5a4e;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.filtro-ped svg{width:16px;height:16px}
+.filtro-ped.ativo{background:#17110e;color:#ffc400}
+.ped-busca{flex:1;min-width:220px;padding:12px 16px;border:1px solid #f0ddc4;border-radius:14px;background:#fff;font-size:15px}
+.ped-config{display:flex;gap:26px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #f0ddc4;border-radius:14px;padding:14px 18px;margin-top:14px}
+.ped-aceitar{margin-left:auto;display:inline-flex;align-items:center;gap:10px}
+.interruptor{width:48px;height:27px;border-radius:999px;border:0;background:#d8c9b8;cursor:pointer;padding:3px;display:inline-flex}
+.interruptor span{width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .2s}
+.interruptor.ligado{background:#35b558}
+.interruptor.ligado span{transform:translateX(21px)}
+.lista-vazia svg{width:44px;height:44px;color:#b3001b}
