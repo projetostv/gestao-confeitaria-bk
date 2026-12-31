@@ -302,8 +302,6 @@ function telaPedidos(){
   <div class="ped-config">
     <span>Tempo estimado: <b>${esc(configLoja.tempoEstimado||"não definido")}</b></span>
     <span>Pedido mínimo: <b>${dinheiro(configLoja.pedidoMinimo||0)}</b></span>
-    <span class="ped-aceitar"><button class="interruptor ${configLoja.aceitarPedidos?"ligado":""}" onclick="alternarAceitar()" aria-label="Aceitar pedidos no site"><span></span></button>
-    <b>Aceitar pedidos no site</b></span>
   </div>
   ${lista.length ? `<div class="inicio-grid" style="margin-top:16px">${lista.map(x=>`
     <article class="item-card">
