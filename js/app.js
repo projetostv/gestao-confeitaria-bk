@@ -423,7 +423,10 @@ window.abrirProduto = indice => {
   g.innerHTML = `<div class="painel painel-pedido">
     <h3>${indice === undefined ? "Adicionar produto" : "Editar produto"}</h3>
     <label>Nome do produto</label><input id="pr-nome" value="${esc(x.nome || "")}">
-    <label>Categoria</label><input id="pr-categoria" value="${esc(x.categoria || "")}" placeholder="Ex.: Naked & Bento">
+    <label>Categoria (seção do site)</label>
+    <select id="pr-categoria">${[...new Set([...catalogo.map(c=>c.categoria).filter(Boolean),
+      "Tortas personalizadas","Naked & Bento","Kits de festa","Salgados","Doces & trufas","Complementos"])]
+      .map(c=>`<option ${c===x.categoria?"selected":""}>${esc(c)}</option>`).join("")}</select>
     <label>Preço inicial (R$) — aparece como "a partir de"</label>
     <input id="pr-preco" type="number" step="0.01" min="0" value="${x.preco || ""}">
     <label>Descrição (texto do site)</label>
