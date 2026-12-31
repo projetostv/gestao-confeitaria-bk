@@ -210,7 +210,7 @@ function listaSimples(titulo,sub,itens,chave,campos){
 
 const FORMULARIOS={
  catalogo:{titulo:"Produto",campos:[["nome","Nome do produto","text"],["categoria","Categoria","text"],["preco","Preço (R$)","number"],["obs","Observação (tamanhos, sabores…)","textarea"]]},
- pedidos:{titulo:"Pedido",campos:[["nome","Cliente","text"],["obs","O que pediu","textarea"],["tipo","Como recebe","select:Delivery,Retirada"],["status","Status","select:Novo,Em produção,Pronto,Entregue,Cancelado"],["preco","Valor (R$)","number"]]},
+ pedidos:{titulo:"Pedido",campos:[["nome","Cliente","text"],["obs","O que pediu","textarea"],["status","Status","select:Novo,Em produção,Pronto,Entregue,Cancelado"],["preco","Valor (R$)","number"]]},
  caixa:{titulo:"Lançamento",campos:[["nome","Descrição","text"],["status","Tipo","select:Entrada,Saída"],["preco","Valor (R$)","number"]]},
  receitas:{titulo:"Receita",campos:[["nome","Nome da receita","text"],["obs","Ingredientes e modo de preparo","textarea"]]},
  promos:{titulo:"Promoção",campos:[["nome","Nome da promoção","text"],["obs","Detalhes","textarea"]]}
@@ -288,15 +288,15 @@ window.buscarPedidos = v => { buscaPedidos = v; const el=$("#busca-pedidos"); co
 window.alternarAceitar = () => { configLoja.aceitarPedidos = !configLoja.aceitarPedidos; gravar("bk-config", configLoja); render(); };
 function telaPedidos(){
   const lista = pedidos.map((x,i)=>({...x,i})).filter(x =>
-    (filtroPedidos==="Todos" || (x.tipo||"Delivery")===filtroPedidos) &&
+    (filtroPedidos==="Todos" || (x.tipo||"Retirada")===filtroPedidos) &&
     (!buscaPedidos || (x.nome+" "+(x.obs||"")).toLowerCase().includes(buscaPedidos.toLowerCase())));
   const filtroBtn = f => `<button class="filtro-ped ${filtroPedidos===f?"ativo":""}" onclick="filtrarPedidos('${f}')">${f==="Delivery"?ICO["Carrinho"]:f==="Retirada"?ICO["Catálogo"]:""}${f}</button>`;
   $("#conteudo").innerHTML = `
   <div class="ped-cab"><h2>Meus pedidos</h2>
     <span style="display:flex;gap:10px"><button class="btn sec" onclick="render()">${ICO["Análise"]} Atualizar</button>
-    <button class="btn" onclick="adicionar('pedidos')">+ Novo pedido</button></span></div>
+    <button class="btn" onclick="abrirNovoPedido()">+ Novo pedido</button></span></div>
   <div class="ped-barra">
-    <div class="ped-filtros">${filtroBtn("Todos")}${filtroBtn("Delivery")}${filtroBtn("Retirada")}</div>
+    <div class="ped-filtros">${filtroBtn("Todos")}${filtroBtn("Retirada")}</div>
     <input id="busca-pedidos" class="ped-busca" placeholder="Busque por cliente ou número do pedido" value="${esc(buscaPedidos)}" oninput="buscarPedidos(this.value)">
   </div>
   <div class="ped-config">
@@ -305,15 +305,110 @@ function telaPedidos(){
   </div>
   ${lista.length ? `<div class="inicio-grid" style="margin-top:16px">${lista.map(x=>`
     <article class="item-card">
-      <span class="status-selo">${esc(x.status||"Novo")} · ${esc(x.tipo||"Delivery")}</span>
+      <span class="status-selo">${esc(x.status||"Novo")} · Retirada</span>
       <h3>${esc(x.nome)}</h3>
       ${x.obs?`<p class="prod-obs" style="-webkit-line-clamp:4">${esc(x.obs)}</p>`:""}
       <div class="prod-rodape"><span class="prod-preco">${x.preco>0?dinheiro(x.preco):"—"}</span>
-      <span class="prod-acoes"><button onclick="editarItem('pedidos',${x.i})">Editar</button><button onclick="remover('pedidos',${x.i})">Remover</button></span></div>
+      <span class="prod-acoes"><button onclick="abrirNovoPedido(${x.i})">Editar</button><button onclick="remover('pedidos',${x.i})">Remover</button></span></div>
     </article>`).join("")}</div>`
   : `<div class="lista-vazia" style="margin-top:16px">${ICO["Pedidos"]}<p>Nenhum pedido ainda.</p>
      <p class="fonte">${esc(LOJA.prazos)}</p></div>`}`;
 }
+
+
+/* Novo pedido: escolhe os produtos do catálogo, com preço */
+let pedidoItens = {};
+window.abrirNovoPedido = indice => {
+  const x = indice === undefined ? {} : pedidos[indice];
+  pedidoItens = {};
+  (x.itens || []).forEach(it => { pedidoItens[it.nome] = it.qtd; });
+  const g = $("#gaveta"); g.hidden = false;
+  g.innerHTML = `<div class="painel painel-pedido">
+    <h3>${indice === undefined ? "Novo pedido" : "Editar pedido"}</h3>
+    <label>Cliente</label><input id="np-nome" value="${esc(x.nome || "")}" placeholder="Nome da cliente">
+    <label>Produtos do catálogo</label>
+    <div class="np-produtos">${catalogo.map(prod => `
+      <div class="np-prod">
+        ${prod.foto ? `<img src="${esc(prod.foto)}" alt="">` : ""}
+        <span class="np-prod-nome">${esc(prod.nome)}<small>${esc(prod.precoLabel || dinheiro(prod.preco || 0))}</small></span>
+        <span class="np-qtd">
+          <button onclick="npQtd('${esc(prod.nome).replace(/'/g, "\\'")}',-1)">−</button>
+          <b id="np-q-${esc(prod.nome).replace(/[^a-z0-9]+/gi, "-")}">${pedidoItens[prod.nome] || 0}</b>
+          <button onclick="npQtd('${esc(prod.nome).replace(/'/g, "\\'")}',1)">+</button>
+        </span>
+      </div>`).join("")}</div>
+    <label>Outro item (não tá no catálogo)</label>
+    <div id="np-avulsos"></div>
+    <button type="button" class="btn sec" onclick="npAvulso()">+ Adicionar outro item</button>
+    <label>Status</label>
+    <select id="np-status">${["Novo","Em produção","Pronto","Entregue","Cancelado"].map(o =>
+      `<option ${o === x.status ? "selected" : ""}>${o}</option>`).join("")}</select>
+    <label>Observação</label><textarea id="np-obs" placeholder="Tema, sabor, data da festa…">${esc(x.obs || "")}</textarea>
+    <p class="np-total">Total: <b id="np-total">${dinheiro(totalNovoPedido())}</b></p>
+    <div class="form-acoes"><button class="btn sec" onclick="fechar()">Cancelar</button>
+    <button class="btn" onclick="salvarNovoPedido(${indice === undefined ? "undefined" : indice})">Salvar pedido</button></div>
+  </div>`;
+};
+function totalNovoPedido(){
+  const base = catalogo.reduce((a, prod) => a + (prod.preco || 0) * (pedidoItens[prod.nome] || 0), 0);
+  const avulsos = typeof itensAvulsos === "function" ? itensAvulsos() : [];
+  return base + avulsos.reduce((a, it) => a + it.preco * it.qtd, 0);
+}
+window.npQtd = (nome, delta) => {
+  pedidoItens[nome] = Math.max(0, (pedidoItens[nome] || 0) + delta);
+  const el = document.querySelector("#np-q-" + nome.replace(/[^a-z0-9]+/gi, "-"));
+  if (el) el.textContent = pedidoItens[nome];
+  const t = document.querySelector("#np-total");
+  if (t) t.textContent = dinheiro(totalNovoPedido());
+};
+
+window.npAvulso = () => {
+  const box = document.querySelector("#np-avulsos");
+  const div = document.createElement("div");
+  div.className = "np-avulso";
+  div.innerHTML = `<input placeholder="Nome (ex.: Bolo de pote)" class="np-av-nome">
+    <input placeholder="Preço" type="number" step="0.01" min="0" class="np-av-preco" oninput="npTotal()">
+    <input placeholder="Qtd" type="number" min="1" value="1" class="np-av-qtd" oninput="npTotal()">
+    <label class="np-av-salvar"><input type="checkbox" class="np-av-catalogo"> salvar no catálogo</label>
+    <button type="button" onclick="this.parentElement.remove();npTotal()">Remover</button>`;
+  box.appendChild(div);
+};
+window.npTotal = () => {
+  const t = document.querySelector("#np-total");
+  if (t) t.textContent = dinheiro(totalNovoPedido());
+};
+function itensAvulsos(){
+  return [...document.querySelectorAll(".np-avulso")].map(div => ({
+    nome: div.querySelector(".np-av-nome").value.trim(),
+    preco: parseFloat(div.querySelector(".np-av-preco").value) || 0,
+    qtd: Math.max(1, parseInt(div.querySelector(".np-av-qtd").value) || 1),
+    salvarCatalogo: div.querySelector(".np-av-catalogo").checked
+  })).filter(it => it.nome);
+}
+
+window.salvarNovoPedido = indice => {
+  const nome = document.querySelector("#np-nome").value.trim();
+  if (!nome) { alert("Preencha o nome da cliente."); return; }
+  const itens = catalogo.filter(prod => pedidoItens[prod.nome] > 0)
+    .map(prod => ({nome: prod.nome, qtd: pedidoItens[prod.nome], preco: prod.preco || 0}))
+    .concat(itensAvulsos().map(it => ({nome: it.nome, qtd: it.qtd, preco: it.preco})));
+  itensAvulsos().filter(it => it.salvarCatalogo).forEach(it => {
+    if (!catalogo.some(prod => prod.nome.toLowerCase() === it.nome.toLowerCase())) {
+      catalogo.push({nome: it.nome, categoria: "Complementos", preco: it.preco,
+        precoLabel: dinheiro(it.preco), obs: "", foto: ""});
+    }
+  });
+  gravar("bk-catalogo", catalogo);
+  const item = {
+    nome, itens,
+    obs: document.querySelector("#np-obs").value.trim() ||
+      itens.map(it => it.qtd + "x " + it.nome).join(", "),
+    status: document.querySelector("#np-status").value,
+    preco: totalNovoPedido(), tipo: "Retirada"
+  };
+  if (indice === undefined) pedidos.push(item); else pedidos[indice] = item;
+  gravar("bk-pedidos", pedidos); fechar(); render();
+};
 
 function telaCatalogo(){
   const cats=["Tudo",...new Set(catalogo.map(x=>x.categoria).filter(Boolean))];

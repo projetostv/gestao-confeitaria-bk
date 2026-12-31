@@ -123,3 +123,19 @@ h2{font-size:30px;margin:0 0 4px;color:#17110e}
 .interruptor.ligado{background:#35b558}
 .interruptor.ligado span{transform:translateX(21px)}
 .lista-vazia svg{width:44px;height:44px;color:#b3001b}
+
+/* Novo pedido com produtos do catálogo */
+.painel-pedido{max-width:640px;width:94vw}
+.np-produtos{max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}
+.np-prod{display:flex;align-items:center;gap:12px;background:#fff6e9;border:1px solid #f0ddc4;border-radius:14px;padding:8px 12px}
+.np-prod img{width:46px;height:46px;object-fit:cover;border-radius:10px}
+.np-prod-nome{flex:1;font-weight:700;display:flex;flex-direction:column}
+.np-prod-nome small{color:#b3001b;font-weight:800}
+.np-qtd{display:inline-flex;align-items:center;gap:10px}
+.np-qtd button{width:32px;height:32px;border-radius:50%;border:0;background:#e30613;color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+.np-total{font-size:19px;text-align:right;margin:14px 0 0}
+.np-avulso{display:grid;grid-template-columns:1fr 110px 70px auto auto;gap:8px;align-items:center;margin-bottom:8px}
+.np-avulso input{padding:10px;border:1px solid #f0c9a8;border-radius:10px}
+.np-av-salvar{font-size:13px;display:flex;gap:5px;align-items:center}
+.np-avulso button{border:0;background:transparent;color:#b3001b;font-weight:700;cursor:pointer}
+@media(max-width:640px){.np-avulso{grid-template-columns:1fr 90px 60px}}
