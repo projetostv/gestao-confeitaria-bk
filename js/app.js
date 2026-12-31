@@ -7,6 +7,7 @@ const gravar=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 let carrinho=ler("bk-carrinho",{}), manual=ler("bk-manual",[]),
     catalogo=ler("bk-catalogo",LOJA.catalogoInicial), pedidos=ler("bk-pedidos",[]),
     caixa=ler("bk-caixa",[]), receitas=ler("bk-receitas",[]), promos=ler("bk-promos",[]);
+if(catalogo.length&&catalogo.every(x=>!x.preco)){catalogo=LOJA.catalogoInicial;gravar("bk-catalogo",catalogo)}
 let aba="Início", busca="", mercadoSel="Todos", catSel="Tudo de confeitaria",
     filtros={promo:false,ordem:"menor"}, limite=24;
 let aoVivo=[], aoVivoInfo=null, aoVivoErro="", carregandoAoVivo=false, jaBuscouAoVivo=false;
@@ -193,9 +194,9 @@ function telaAnalise(){
 }
 function listaSimples(titulo,sub,itens,chave,campos){
   $("#conteudo").innerHTML=`<h2>${titulo}</h2><p class="sub">${sub}</p>
-  <div class="cards">${itens.map((x,i)=>`<article class="card"><h3>${x.nome||x.cliente||"Item"}</h3>
+  <div class="cards">${itens.map((x,i)=>`<article class="card">${x.foto?`<img loading="lazy" src="${esc(x.foto)}" alt="${esc(x.nome||"")}">`:""}${x.categoria?`<span class="selo">${esc(x.categoria)}</span>`:""}<h3>${x.nome||x.cliente||"Item"}</h3>
     ${campos.map(c=>`<p class="fonte">${c}: ${x[c]??""}</p>`).join("")}
-    ${x.preco!==undefined?`<p class="preco">${x.preco>0?dinheiro(x.preco):"preço a cadastrar"}</p>`:""}
+    ${x.preco!==undefined?`<p class="preco">${x.precoLabel||(x.preco>0?dinheiro(x.preco):"preço a cadastrar")}</p>`:""}
     <button class="btn sec" onclick="remover('${chave}',${i})">Remover</button></article>`).join("")||'<div class="vazio">Nada cadastrado ainda.</div>'}</div>
   <p><button class="btn" onclick="adicionar('${chave}')">+ Adicionar</button></p>`;
 }
@@ -213,13 +214,17 @@ function render(){
   if(aba==="Mercados")return telaMercados();
   if(aba==="Carrinho")return telaCarrinho();
   if(aba==="Análise")return telaAnalise();
-  if(aba==="Catálogo")return listaSimples("Catálogo","Produtos da loja.",catalogo,"catalogo",["obs"]);
-  if(aba==="Pedidos")return listaSimples("Pedidos","Encomendas da loja.",pedidos,"pedidos",["status"]);
+  if(aba==="Catálogo")return listaSimples("Catálogo","Produtos do site da B&K, com os preços das tabelas dela.",catalogo,"catalogo",["obs"]);
+  if(aba==="Pedidos")return listaSimples("Pedidos","Encomendas da B&K. "+LOJA.prazos+".",pedidos,"pedidos",["status"]);
   if(aba==="Caixa")return listaSimples("Caixa","Entradas e saídas.",caixa,"caixa",[]);
   if(aba==="Receitas")return listaSimples("Receitas","Receitas e custos — só itens com preço entram no custo.",receitas,"receitas",[]);
   if(aba==="Promoções")return listaSimples("Promoções","Promoções da loja.",promos,"promos",[]);
   const ps=produtosValidos();
-  $("#conteudo").innerHTML=`<h2>Início</h2><p class="sub">${LOJA.nome} · ${LOJA.cidade}</p>
+  $("#conteudo").innerHTML=`<h2>Início</h2><p class="sub">${LOJA.nome} · ${LOJA.slogan}</p>
+  <div class="cards">
+    <article class="card"><h3>Loja</h3><p class="fonte">${LOJA.endereco}<br>${LOJA.horario}<br>WhatsApp ${LOJA.whatsapp} · Instagram ${LOJA.instagram}<br>Aceita ${LOJA.pagamentos}</p></article>
+    <article class="card"><h3>Prazos de encomenda</h3><p class="fonte">${LOJA.prazos}</p></article>
+  </div>
   <div class="cards">
     <article class="card"><h3>Mercados</h3><p class="preco">${ps.length}</p><p class="fonte">produtos com foto e preço real · atualizado em ${MERCADOS_ATUALIZADO}</p><button class="btn" onclick="ir('Mercados')">Ver prateleira</button></article>
     <article class="card"><h3>Pedidos</h3><p class="preco">${pedidos.length}</p><button class="btn sec" onclick="ir('Pedidos')">Abrir</button></article>
