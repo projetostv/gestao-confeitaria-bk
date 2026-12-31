@@ -81,8 +81,7 @@ function telaMercados(){
     ${carregandoAoVivo?'<p class="fonte">⏳ Consultando preços ao vivo no Atacadão Fortaleza…</p>'
       :aoVivoInfo?`<p class="fonte">🟢 <b>${aoVivoInfo.total} preços em tempo real</b> (Atacadão ${esc(aoVivoInfo.filiais.join(", "))}) consultados em ${new Date(aoVivoInfo.consultadoEm).toLocaleString("pt-BR")}. O resto da prateleira é encarte de ${MERCADOS_ATUALIZADO}.</p>`
       :`<p class="fonte">⚪ ${esc(aoVivoErro||"Tempo real ainda não consultado — prateleira com preços de encarte de "+MERCADOS_ATUALIZADO+".")}</p>`}
-    <div class="busca" style="margin:8px 0 0"><input id="workerUrl" placeholder="URL do Worker (mercados em tempo real)" value="${esc(workerUrl())}">
-    <button class="btn sec" onclick="salvarWorker()">Conectar</button>
+    <div class="busca" style="margin:8px 0 0">
     <button class="btn" onclick="atualizarAoVivo()" ${carregandoAoVivo?"disabled":""}>Atualizar ao vivo</button></div>
   </div>
   <div class="busca"><input id="busca" placeholder="Buscar produto de confeitaria…" value="${busca}">
