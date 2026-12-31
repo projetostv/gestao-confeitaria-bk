@@ -12,7 +12,17 @@ let aba="Início", busca="", mercadoSel="Todos", catSel="Tudo de confeitaria",
 let aoVivo=[], aoVivoInfo=null, aoVivoErro="", carregandoAoVivo=false, jaBuscouAoVivo=false;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const workerUrl=()=>(ler("bk-worker-url","")||LOJA.mercadosWorkerUrl||"").replace(/\/$/,"");
-const ABAS=[["Início","⌂"],["Catálogo","▦"],["Pedidos","▤"],["Caixa","◈"],["Receitas","♨"],["Promoções","%"],["Mercados","🛒"],["Carrinho","🧺"],["Análise","📊"]];
+const ICO={
+"Início":'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 8h-3v9h-4v-6H10v6H6v-9H3z"/></svg>',
+"Catálogo":'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>',
+"Pedidos":'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v3H9zM7 5H5v16h14V5h-2v2H7zm2 6h6v2H9zm0 4h6v2H9z"/></svg>',
+"Caixa":'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h13v3H5v8h16v4H5a2 2 0 0 1-2-2zm14 5a1.8 1.8 0 1 0 0 3.6A1.8 1.8 0 0 0 17 12z"/></svg>',
+"Receitas":'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 4v2h7V7zm0 4v2h7v-2z"/></svg>',
+"Promoções":'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11zm4.5 3A1.8 1.8 0 1 0 7.5 9.6 1.8 1.8 0 0 0 7.5 6z"/></svg>',
+"Mercados":'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V21h16V10l-1.2-6H5.2zm3 2h10v2H7zm0 4h10v2H7zM4 8h16l-1-4H5z"/></svg>',
+"Carrinho":'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h3l2.4 12h10.2L21 7H7.1L6.4 3zm6 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>',
+"Análise":'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg>'};
+const ABAS=["Início","Catálogo","Pedidos","Caixa","Receitas","Promoções","Mercados","Carrinho","Análise"];
 $("#lojaNome").textContent=LOJA.nome; $("#lojaSlogan").textContent=LOJA.slogan;
 document.title="Gestão · "+LOJA.nome;
 function produtosValidos(){
@@ -40,7 +50,7 @@ window.salvarWorker=()=>{
   const v=$("#workerUrl").value.trim().replace(/\/$/,"");
   gravar("bk-worker-url",v); jaBuscouAoVivo=true; buscarAoVivo("");
 };
-function nav(){ $("#nav").innerHTML=ABAS.map(([n,i])=>`<button class="${aba===n?"ativo":""}" onclick="ir('${n}')">${i} ${n}</button>`).join(""); }
+function nav(){ $("#nav").innerHTML=ABAS.map(n=>`<button class="${aba===n?"ativo":""}" onclick="ir('${n}')">${ICO[n]}<span>${n}</span></button>`).join(""); }
 window.ir=n=>{aba=n;render();window.scrollTo(0,0)};
 function barra(){
   const itens=Object.entries(carrinho); const q=itens.reduce((a,[,v])=>a+v,0);
@@ -62,7 +72,7 @@ function cardProduto(p,menor){
     : `preço conferido em ${MERCADOS_ATUALIZADO} · válido até ${p.validade.split("-").reverse().join("/")}`;
   return `<article class="card">${p.tempoReal?'<span class="selo vivo">TEMPO REAL</span>':""}${menor?'<span class="selo">MAIS BARATO AQUI</span>':""}
   <img loading="lazy" src="${esc(p.foto)}" alt="${esc(p.nome)}">
-  <h3>${esc(p.nome)}</h3><p class="fonte">🛒 ${esc(p.mercado)} · ${esc(p.fonte)}<br>${quando} · <a href="${esc(p.url)}" target="_blank" rel="noopener">abrir na fonte</a></p>
+  <h3>${esc(p.nome)}</h3><p class="fonte">${esc(p.mercado)} · ${esc(p.fonte)}<br>${quando} · <a href="${esc(p.url)}" target="_blank" rel="noopener">abrir na fonte</a></p>
   <p class="preco">${dinheiro(p.preco)}</p>${p.precoAtacado?`<p class="fonte">atacado: ${dinheiro(p.precoAtacado)}</p>`:""}${qtdBtn(p)}</article>`;
 }
 function telaMercados(){
@@ -78,9 +88,9 @@ function telaMercados(){
   $("#conteudo").innerHTML=`<h2>Mercados</h2>
   <p class="sub">${ps.length} produtos de confeitaria com foto e preço real em ${LOJA.cidade}, separados por supermercado. Nenhum item sem preço nem com foto de outro produto.</p>
   <div class="tempo-real">
-    ${carregandoAoVivo?'<p class="fonte">⏳ Consultando preços ao vivo no Atacadão Fortaleza…</p>'
-      :aoVivoInfo?`<p class="fonte">🟢 <b>${aoVivoInfo.total} preços em tempo real</b> (Atacadão ${esc(aoVivoInfo.filiais.join(", "))}) consultados em ${new Date(aoVivoInfo.consultadoEm).toLocaleString("pt-BR")}. O resto da prateleira é encarte de ${MERCADOS_ATUALIZADO}.</p>`
-      :`<p class="fonte">⚪ ${esc(aoVivoErro||"Tempo real ainda não consultado — prateleira com preços de encarte de "+MERCADOS_ATUALIZADO+".")}</p>`}
+    ${carregandoAoVivo?'<p class="fonte"><span class="ponto espera"></span> Consultando preços ao vivo no Atacadão Fortaleza…</p>'
+      :aoVivoInfo?`<p class="fonte"><span class="ponto vivo"></span> <b>${aoVivoInfo.total} preços em tempo real</b> (Atacadão ${esc(aoVivoInfo.filiais.join(", "))}) consultados em ${new Date(aoVivoInfo.consultadoEm).toLocaleString("pt-BR")}. O resto da prateleira é encarte de ${MERCADOS_ATUALIZADO}.</p>`
+      :`<p class="fonte"><span class="ponto"></span> ${esc(aoVivoErro||"Tempo real ainda não consultado — prateleira com preços de encarte de "+MERCADOS_ATUALIZADO+".")}</p>`}
     <div class="busca" style="margin:8px 0 0">
     <button class="btn" onclick="atualizarAoVivo()" ${carregandoAoVivo?"disabled":""}>Atualizar ao vivo</button></div>
   </div>
