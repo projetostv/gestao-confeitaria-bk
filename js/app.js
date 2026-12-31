@@ -226,10 +226,30 @@ function abrirFormulario(chave,indice){
     if(tipo==="textarea")return `<label>${rotulo}</label><textarea id="f-${campo}">${v}</textarea>`;
     return `<label>${rotulo}</label><input id="f-${campo}" type="${tipo}" ${tipo==="number"?'step="0.01" min="0"':""} value="${v}">`;
   }).join("")}
+  ${chave==="catalogo"?`<label>Foto do produto</label>
+  <div style="display:flex;gap:12px;align-items:center">${x.foto?`<img id="f-foto-preview" src="${esc(x.foto)}" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:14px;border:1px solid #f0ddc4">`:`<img id="f-foto-preview" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:14px;border:1px dashed #f0c9a8;background:#fff6e9">`}
+  <div style="flex:1"><input id="f-foto-arquivo" type="file" accept="image/*" onchange="fotoProduto(this)">
+  <p class="fonte" style="margin:6px 0 0">Escolha a foto do celular ou computador. Ela fica salva na nuvem junto do produto.</p></div></div>
+  <input id="f-foto" type="hidden" value="${esc(x.foto||"")}">`:""}
   <div class="form-acoes"><button class="btn sec" onclick="fechar()">Cancelar</button>
   <button class="btn" onclick="salvarFormulario('${chave}',${indice===undefined?"undefined":indice})">Salvar</button></div></div>`;
   const primeiro=g.querySelector("input,textarea,select"); if(primeiro)primeiro.focus();
 }
+window.fotoProduto=input=>{
+  const arq=input.files&&input.files[0]; if(!arq)return;
+  const img=new Image();
+  img.onload=()=>{
+    const max=800, escala=Math.min(1,max/Math.max(img.width,img.height));
+    const c=document.createElement("canvas");
+    c.width=Math.round(img.width*escala); c.height=Math.round(img.height*escala);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    const url=c.toDataURL("image/jpeg",0.85);
+    document.querySelector("#f-foto").value=url;
+    document.querySelector("#f-foto-preview").src=url;
+    URL.revokeObjectURL(img.src);
+  };
+  img.src=URL.createObjectURL(arq);
+};
 window.salvarFormulario=(chave,indice)=>{
   const f=FORMULARIOS[chave]; const m={catalogo,pedidos,caixa,receitas,promos};
   const item=indice===undefined?{}:{...m[chave][indice]};
@@ -238,7 +258,7 @@ window.salvarFormulario=(chave,indice)=>{
     item[campo]=tipo==="number"?(parseFloat(el.value)||0):el.value.trim();
   });
   if(!item.nome){alert("Preencha o nome.");return}
-  if(chave==="catalogo")item.precoLabel=dinheiro(item.preco||0);
+  if(chave==="catalogo"){item.precoLabel=dinheiro(item.preco||0);const foto=document.querySelector("#f-foto");if(foto&&foto.value)item.foto=foto.value}
   if(indice===undefined)m[chave].push(item); else m[chave][indice]=item;
   gravar("bk-"+chave,m[chave]); fechar(); render();
 };
@@ -250,6 +270,11 @@ window.remover=(chave,i)=>{
   const g=$("#gaveta"); g.hidden=false;
   g.innerHTML=`<div class="painel" style="text-align:center"><h3>Remover?</h3>
   <p class="sub">“${esc(x.nome||x.cliente||"Item")}” sai da lista. Isso vale em todos os aparelhos.</p>
+  ${chave==="catalogo"?`<label>Foto do produto</label>
+  <div style="display:flex;gap:12px;align-items:center">${x.foto?`<img id="f-foto-preview" src="${esc(x.foto)}" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:14px;border:1px solid #f0ddc4">`:`<img id="f-foto-preview" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:14px;border:1px dashed #f0c9a8;background:#fff6e9">`}
+  <div style="flex:1"><input id="f-foto-arquivo" type="file" accept="image/*" onchange="fotoProduto(this)">
+  <p class="fonte" style="margin:6px 0 0">Escolha a foto do celular ou computador. Ela fica salva na nuvem junto do produto.</p></div></div>
+  <input id="f-foto" type="hidden" value="${esc(x.foto||"")}">`:""}
   <div class="form-acoes"><button class="btn sec" onclick="fechar()">Cancelar</button>
   <button class="btn" onclick="confirmarRemover('${chave}',${i})">Remover</button></div></div>`;
 };
@@ -336,6 +361,8 @@ function salvarNoBanco(){
   salvandoBanco=setTimeout(async()=>{
     const dados={};CHAVES_SYNC.forEach(k=>dados[k]=ler(k,null));
     const {error}=await sb.from("gestao_confeitaria").upsert({loja_slug:BANCO.slug,dados,atualizado_em:new Date().toISOString()});
+    // só produtos e fotos vão pro site (tabela pública separada)
+    await sb.from("catalogo_publico").upsert({loja_slug:BANCO.slug,catalogo:ler("bk-catalogo",[]),atualizado_em:new Date().toISOString()});
     estadoBanco(error?"Falha ao salvar na nuvem":"Tudo salvo na nuvem");
   },600);
 }
