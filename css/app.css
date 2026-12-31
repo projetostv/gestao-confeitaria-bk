@@ -139,3 +139,6 @@ h2{font-size:30px;margin:0 0 4px;color:#17110e}
 .np-av-salvar{font-size:13px;display:flex;gap:5px;align-items:center}
 .np-avulso button{border:0;background:transparent;color:#b3001b;font-weight:700;cursor:pointer}
 @media(max-width:640px){.np-avulso{grid-template-columns:1fr 90px 60px}}
+.pr-tamanho{display:grid;grid-template-columns:1fr 120px auto;gap:8px;align-items:center;margin-bottom:8px}
+.pr-tamanho input{padding:10px;border:1px solid #f0c9a8;border-radius:10px}
+.pr-tamanho button{border:0;background:transparent;color:#b3001b;font-weight:700;cursor:pointer}

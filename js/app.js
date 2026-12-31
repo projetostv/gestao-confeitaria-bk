@@ -264,7 +264,7 @@ window.salvarFormulario=(chave,indice)=>{
 };
 window.adicionar=chave=>abrirFormulario(chave);
 window.editarItem=(chave,i)=>abrirFormulario(chave,i);
-window.editarCatalogo=i=>abrirFormulario("catalogo",i);
+window.editarCatalogo=i=>abrirProduto(i);
 window.remover=(chave,i)=>{
   const m={catalogo,pedidos,caixa,receitas,promos}; const x=m[chave][i];
   const g=$("#gaveta"); g.hidden=false;
@@ -410,6 +410,75 @@ window.salvarNovoPedido = indice => {
   gravar("bk-pedidos", pedidos); fechar(); render();
 };
 
+
+/* Produto no padrão do site: descrição, tamanhos com preço, selos e nota */
+window.abrirProduto = indice => {
+  const x = indice === undefined ? {} : catalogo[indice];
+  let tamanhos = x.tamanhos || [];
+  if (!tamanhos.length && x.obs) {
+    tamanhos = [...x.obs.matchAll(/([^·—]+?)\s*R\$\s*([\d.,]+)/g)]
+      .map(m => [m[1].trim(), m[2].trim()]);
+  }
+  const g = $("#gaveta"); g.hidden = false;
+  g.innerHTML = `<div class="painel painel-pedido">
+    <h3>${indice === undefined ? "Adicionar produto" : "Editar produto"}</h3>
+    <label>Nome do produto</label><input id="pr-nome" value="${esc(x.nome || "")}">
+    <label>Categoria</label><input id="pr-categoria" value="${esc(x.categoria || "")}" placeholder="Ex.: Naked & Bento">
+    <label>Preço inicial (R$) — aparece como "a partir de"</label>
+    <input id="pr-preco" type="number" step="0.01" min="0" value="${x.preco || ""}">
+    <label>Descrição (texto do site)</label>
+    <textarea id="pr-descricao" placeholder="Ex.: Naked de chocolate ou bento com frase divertida, nos tamanhos da tabela.">${esc(x.descricao || "")}</textarea>
+    <label>Tamanhos e preços (igual à tabela do site)</label>
+    <div id="pr-tamanhos">${tamanhos.map(t => linhaTamanho(t[0], t[1])).join("")}</div>
+    <button type="button" class="btn sec" onclick="prTamanho()">+ Adicionar tamanho</button>
+    <label>Selos (separados por vírgula)</label>
+    <input id="pr-selos" value="${esc((x.selos || []).join(", "))}" placeholder="Ex.: 16 a 30 fatias, Naked ou bento, Mínimo 2 dias">
+    <label>Nota (prazo, aviso)</label>
+    <input id="pr-nota" value="${esc(x.nota || "")}" placeholder="Ex.: Encomendas com mínimo de 2 dias de antecedência.">
+    <label>Foto do produto</label>
+    <div style="display:flex;gap:12px;align-items:center">
+      <img id="f-foto-preview" src="${esc(x.foto || "")}" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:14px;border:1px solid #f0ddc4;background:#fff6e9">
+      <div style="flex:1"><input id="f-foto-arquivo" type="file" accept="image/*" onchange="fotoProduto(this)">
+      <p class="fonte" style="margin:6px 0 0">Escolha a foto do celular ou computador. Ela fica salva na nuvem e aparece no site.</p></div>
+    </div>
+    <input id="f-foto" type="hidden" value="${esc(x.foto || "")}">
+    <div class="form-acoes"><button class="btn sec" onclick="fechar()">Cancelar</button>
+    <button class="btn" onclick="salvarProduto(${indice === undefined ? "undefined" : indice})">Salvar</button></div>
+  </div>`;
+};
+function linhaTamanho(nome, preco){
+  return `<div class="pr-tamanho">
+    <input placeholder="Ex.: 16 fatias" class="pr-t-nome" value="${esc(nome || "")}">
+    <input placeholder="Preço" type="number" step="0.01" min="0" class="pr-t-preco" value="${esc(preco || "")}">
+    <button type="button" onclick="this.parentElement.remove()">Remover</button></div>`;
+}
+window.prTamanho = () => {
+  document.querySelector("#pr-tamanhos").insertAdjacentHTML("beforeend", linhaTamanho("", ""));
+};
+window.salvarProduto = indice => {
+  const nome = document.querySelector("#pr-nome").value.trim();
+  if (!nome) { alert("Preencha o nome do produto."); return; }
+  const preco = parseFloat(document.querySelector("#pr-preco").value) || 0;
+  const tamanhos = [...document.querySelectorAll(".pr-tamanho")].map(div => [
+    div.querySelector(".pr-t-nome").value.trim(),
+    div.querySelector(".pr-t-preco").value.trim()
+  ]).filter(t => t[0]);
+  const item = {
+    ...(indice === undefined ? {} : catalogo[indice]),
+    nome,
+    categoria: document.querySelector("#pr-categoria").value.trim(),
+    preco, precoLabel: "a partir de " + dinheiro(preco),
+    descricao: document.querySelector("#pr-descricao").value.trim(),
+    tamanhos,
+    selos: document.querySelector("#pr-selos").value.split(",").map(v => v.trim()).filter(Boolean),
+    nota: document.querySelector("#pr-nota").value.trim(),
+    obs: tamanhos.map(t => t[0] + " R$ " + t[1]).join(" · "),
+    foto: document.querySelector("#f-foto").value || (indice === undefined ? "" : catalogo[indice].foto || "")
+  };
+  if (indice === undefined) catalogo.push(item); else catalogo[indice] = item;
+  gravar("bk-catalogo", catalogo); fechar(); render();
+};
+
 function telaCatalogo(){
   const cats=["Tudo",...new Set(catalogo.map(x=>x.categoria).filter(Boolean))];
   const lista=catalogo.map((x,i)=>({x,i})).filter(({x})=>catLoja==="Tudo"||x.categoria===catLoja);
@@ -421,7 +490,7 @@ function telaCatalogo(){
     <div class="prod-corpo"><h3>${esc(x.nome)}</h3><p class="prod-obs">${esc((x.obs||"").replace(/^— /,""))}</p>
     <div class="prod-rodape"><span class="prod-preco">${x.precoLabel&&x.precoLabel.startsWith("a partir")?`<small>a partir de</small>${esc(x.precoLabel.replace("a partir de ",""))}`:esc(x.precoLabel||dinheiro(x.preco))}</span>
     <span class="prod-acoes"><button onclick="editarCatalogo(${i})">Editar</button><button onclick="remover('catalogo',${i})">Remover</button></span></div></div></article>`).join("")||'<div class="vazio">Nenhum produto nesta categoria.</div>'}</div>
-  <p style="margin-top:20px"><button class="btn" onclick="adicionar('catalogo')">+ Adicionar produto</button></p>`;
+  <p style="margin-top:20px"><button class="btn" onclick="abrirProduto()">+ Adicionar produto</button></p>`;
 }
 function render(){
   nav(); barra();
