@@ -1,0 +1,203 @@
+const $=s=>document.querySelector(s);
+const dinheiro=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const hoje=new Date(); hoje.setHours(0,0,0,0);
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const ler=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const gravar=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+let carrinho=ler("bk-carrinho",{}), manual=ler("bk-manual",[]),
+    catalogo=ler("bk-catalogo",LOJA.catalogoInicial), pedidos=ler("bk-pedidos",[]),
+    caixa=ler("bk-caixa",[]), receitas=ler("bk-receitas",[]), promos=ler("bk-promos",[]);
+let aba="Início", busca="", mercadoSel="Todos", catSel="Tudo de confeitaria",
+    filtros={promo:false,ordem:"menor"}, limite=24;
+let aoVivo=[], aoVivoInfo=null, aoVivoErro="", carregandoAoVivo=false, jaBuscouAoVivo=false;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const workerUrl=()=>(ler("bk-worker-url","")||LOJA.mercadosWorkerUrl||"").replace(/\/$/,"");
+const ABAS=[["Início","⌂"],["Catálogo","▦"],["Pedidos","▤"],["Caixa","◈"],["Receitas","♨"],["Promoções","%"],["Mercados","🛒"],["Carrinho","🧺"],["Análise","📊"]];
+$("#lojaNome").textContent=LOJA.nome; $("#lojaSlogan").textContent=LOJA.slogan;
+document.title="Gestão · "+LOJA.nome;
+function produtosValidos(){
+  return [...aoVivo,...MERCADOS,...manual].filter(p=>p.foto&&p.preco>0&&(p.tempoReal||new Date(p.validade+"T23:59:59")>=hoje));
+}
+async function buscarAoVivo(termo){
+  const base=workerUrl();
+  if(!base){aoVivoErro="Worker de tempo real não configurado — mostrando preços de encarte.";return}
+  carregandoAoVivo=true; aoVivoErro=""; if(aba==="Mercados")render();
+  try{
+    const cep=LOJA.mercadosCep||"60010000";
+    const url=base+(termo?"/?q="+encodeURIComponent(termo)+"&cep="+cep:"/prateleira?cep="+cep);
+    const r=await fetch(url);
+    const d=await r.json();
+    if(!r.ok||d.erro)throw new Error(d.erro||("Worker respondeu "+r.status));
+    const novos=(d.produtos||[]).filter(p=>p.foto&&p.preco>0);
+    if(termo){const ids=new Set(aoVivo.map(p=>p.id));aoVivo=[...aoVivo,...novos.filter(p=>!ids.has(p.id))]}
+    else aoVivo=novos;
+    aoVivoInfo={consultadoEm:d.consultadoEm,filiais:d.filiais||[],total:aoVivo.length};
+  }catch(e){aoVivoErro="Tempo real indisponível ("+e.message+") — mostrando preços de encarte."}
+  carregandoAoVivo=false; if(aba==="Mercados")render();
+}
+window.atualizarAoVivo=()=>buscarAoVivo("");
+window.salvarWorker=()=>{
+  const v=$("#workerUrl").value.trim().replace(/\/$/,"");
+  gravar("bk-worker-url",v); jaBuscouAoVivo=true; buscarAoVivo("");
+};
+function nav(){ $("#nav").innerHTML=ABAS.map(([n,i])=>`<button class="${aba===n?"ativo":""}" onclick="ir('${n}')">${i} ${n}</button>`).join(""); }
+window.ir=n=>{aba=n;render();window.scrollTo(0,0)};
+function barra(){
+  const itens=Object.entries(carrinho); const q=itens.reduce((a,[,v])=>a+v,0);
+  const total=itens.reduce((a,[id,v])=>{const p=produtosValidos().find(x=>x.id===id);return a+(p?p.preco*v:0)},0);
+  const b=$("#barraPedido");
+  if(!q||aba==="Carrinho"){b.hidden=true;return}
+  b.hidden=false;
+  b.innerHTML=`<span>${q} item(ns) · <b>${dinheiro(total)}</b></span><button class="btn" onclick="ir('Carrinho')">Ver carrinho</button>`;
+}
+function qtdBtn(p){
+  const q=carrinho[p.id]||0;
+  return q?`<div class="qtd"><button onclick="mudar('${p.id}',-1)">−</button><b>${q}</b><button onclick="mudar('${p.id}',1)">+</button></div>`
+          :`<button class="btn" style="width:100%" onclick="mudar('${p.id}',1)">Adicionar</button>`;
+}
+window.mudar=(id,d)=>{carrinho[id]=(carrinho[id]||0)+d;if(carrinho[id]<=0)delete carrinho[id];gravar("bk-carrinho",carrinho);render()};
+function cardProduto(p,menor){
+  const quando=p.tempoReal
+    ? `consultado ao vivo em ${new Date(p.consultadoEm).toLocaleString("pt-BR")} · ${esc(p.filial||"")}`
+    : `preço conferido em ${MERCADOS_ATUALIZADO} · válido até ${p.validade.split("-").reverse().join("/")}`;
+  return `<article class="card">${p.tempoReal?'<span class="selo vivo">TEMPO REAL</span>':""}${menor?'<span class="selo">MAIS BARATO AQUI</span>':""}
+  <img loading="lazy" src="${esc(p.foto)}" alt="${esc(p.nome)}">
+  <h3>${esc(p.nome)}</h3><p class="fonte">🛒 ${esc(p.mercado)} · ${esc(p.fonte)}<br>${quando} · <a href="${esc(p.url)}" target="_blank" rel="noopener">abrir na fonte</a></p>
+  <p class="preco">${dinheiro(p.preco)}</p>${p.precoAtacado?`<p class="fonte">atacado: ${dinheiro(p.precoAtacado)}</p>`:""}${qtdBtn(p)}</article>`;
+}
+function telaMercados(){
+  if(!jaBuscouAoVivo){jaBuscouAoVivo=true;if(workerUrl())buscarAoVivo("")}
+  let ps=produtosValidos();
+  const mercados=[...new Set(ps.map(p=>p.mercado))];
+  let lista=ps.filter(p=>(mercadoSel==="Todos"||p.mercado===mercadoSel)
+    &&(catSel==="Tudo de confeitaria"||p.categoria===catSel)
+    &&(!busca||norm(p.nome+" "+p.mercado).includes(norm(busca))));
+  lista.sort((a,b)=>filtros.ordem==="nome"?a.nome.localeCompare(b.nome):a.preco-b.preco);
+  const menorPorNome={}; ps.forEach(p=>{if(!menorPorNome[p.nome]||p.preco<menorPorNome[p.nome])menorPorNome[p.nome]=p.preco});
+  const ativos=(filtros.promo?1:0)+(filtros.ordem!=="menor"?1:0);
+  $("#conteudo").innerHTML=`<h2>Mercados</h2>
+  <p class="sub">${ps.length} produtos de confeitaria com foto e preço real em ${LOJA.cidade}, separados por supermercado. Nenhum item sem preço nem com foto de outro produto.</p>
+  <div class="tempo-real">
+    ${carregandoAoVivo?'<p class="fonte">⏳ Consultando preços ao vivo no Atacadão Fortaleza…</p>'
+      :aoVivoInfo?`<p class="fonte">🟢 <b>${aoVivoInfo.total} preços em tempo real</b> (Atacadão ${esc(aoVivoInfo.filiais.join(", "))}) consultados em ${new Date(aoVivoInfo.consultadoEm).toLocaleString("pt-BR")}. O resto da prateleira é encarte de ${MERCADOS_ATUALIZADO}.</p>`
+      :`<p class="fonte">⚪ ${esc(aoVivoErro||"Tempo real ainda não consultado — prateleira com preços de encarte de "+MERCADOS_ATUALIZADO+".")}</p>`}
+    <div class="busca" style="margin:8px 0 0"><input id="workerUrl" placeholder="URL do Worker (mercados em tempo real)" value="${esc(workerUrl())}">
+    <button class="btn sec" onclick="salvarWorker()">Conectar</button>
+    <button class="btn" onclick="atualizarAoVivo()" ${carregandoAoVivo?"disabled":""}>Atualizar ao vivo</button></div>
+  </div>
+  <div class="busca"><input id="busca" placeholder="Buscar produto de confeitaria…" value="${busca}">
+  <button class="btn" onclick="buscar()">Buscar</button>
+  <button class="btn sec" onclick="abrirFiltros()">Filtros${ativos?" ("+ativos+")":""}</button></div>
+  <div class="fileira"><button class="chip ${mercadoSel==="Todos"?"ativo":""}" onclick="selMercado('Todos')">Todos os mercados</button>
+  ${mercados.map(m=>`<button class="chip ${mercadoSel===m?"ativo":""}" onclick="selMercado('${m}')">${m} · ${ps.filter(p=>p.mercado===m).length} com preço</button>`).join("")}</div>
+  <div class="fileira"><button class="chip ${catSel==="Tudo de confeitaria"?"ativo":""}" onclick="selCat('Tudo de confeitaria')">Tudo de confeitaria</button>
+  ${CATEGORIAS.map(c=>`<button class="chip ${catSel===c?"ativo":""}" onclick="selCat('${c}')">${c} ${ps.filter(p=>p.categoria===c).length||""}</button>`).join("")}</div>
+  ${lista.length?`<div class="cards">${lista.slice(0,limite).map(p=>cardProduto(p,p.preco===menorPorNome[p.nome])).join("")}</div>
+  ${lista.length>limite?`<p style="text-align:center"><button class="btn sec" onclick="limite+=24;render()">Carregar mais</button></p>`:""}`
+  :`<div class="vazio"><h3>Nada com foto e preço real por aqui ainda</h3>
+     <p>Não inventamos preço: item sem fonte pública em Fortaleza fica fora da prateleira até a atualização encontrar ou você cadastrar manualmente.</p>
+     <button class="btn" onclick="abrirManual()">Cadastrar preço manualmente</button></div>`}
+  <h3 style="margin-top:28px">Canais oficiais das redes</h3>
+  <p class="sub">Onde a rede não tem catálogo público aberto, o preço não é inventado — abra o canal oficial.</p>
+  <div class="cards">${REDES.map(r=>`<article class="card"><h3>${r.nome}</h3><p class="fonte">${r.nota}</p>
+    <a class="btn sec" style="display:inline-block;text-decoration:none" href="${r.canal}" target="_blank" rel="noopener">Abrir canal oficial</a></article>`).join("")}</div>
+  <p style="margin-top:20px"><button class="btn sec" onclick="abrirManual()">+ Cadastrar preço manualmente (com foto)</button></p>`;
+  $("#busca").addEventListener("keydown",e=>{if(e.key==="Enter")buscar()});
+}
+window.buscar=()=>{busca=$("#busca").value.trim();limite=24;render();if(busca&&workerUrl())buscarAoVivo(busca)};
+window.selMercado=m=>{mercadoSel=m;limite=24;render()};
+window.selCat=c=>{catSel=c;limite=24;render()};
+window.abrirFiltros=()=>{
+  const g=$("#gaveta");g.hidden=false;
+  g.innerHTML=`<div class="painel"><h3>Filtros</h3>
+  <label>Ordenação</label><select id="fOrdem"><option value="menor">Menor preço</option><option value="nome">Nome</option></select>
+  <label><input type="checkbox" id="fPromo" style="width:auto"> Só promoções (preço de encarte)</label>
+  <p><button class="btn" onclick="aplicarFiltros()">Aplicar</button>
+  <button class="btn sec" onclick="filtros={promo:false,ordem:'menor'};fechar();render()">Limpar</button>
+  <button class="btn sec" onclick="fechar()">Fechar</button></p></div>`;
+  $("#fOrdem").value=filtros.ordem;$("#fPromo").checked=filtros.promo;
+};
+window.aplicarFiltros=()=>{filtros={ordem:$("#fOrdem").value,promo:$("#fPromo").checked};fechar();render()};
+window.fechar=()=>{$("#gaveta").hidden=true};
+window.abrirManual=()=>{
+  const g=$("#gaveta");g.hidden=false;
+  g.innerHTML=`<div class="painel"><h3>Cadastrar preço manualmente</h3>
+  <p class="fonte">Só entra na prateleira com foto, preço e validade.</p>
+  <label>Produto</label><input id="mNome"><label>Mercado</label><input id="mMercado">
+  <label>Categoria</label><select id="mCat">${CATEGORIAS.map(c=>`<option>${c}</option>`).join("")}</select>
+  <label>Preço (R$)</label><input id="mPreco" type="number" step="0.01" min="0">
+  <label>Foto (URL da imagem)</label><input id="mFoto">
+  <label>Válido até</label><input id="mVal" type="date">
+  <p><button class="btn" onclick="salvarManual()">Salvar</button> <button class="btn sec" onclick="fechar()">Cancelar</button></p></div>`;
+};
+window.salvarManual=()=>{
+  const p={id:"manual-"+Date.now(),nome:$("#mNome").value.trim(),mercado:$("#mMercado").value.trim(),
+    categoria:$("#mCat").value,preco:parseFloat($("#mPreco").value),foto:$("#mFoto").value.trim(),
+    validade:$("#mVal").value,fonte:"Cadastro manual da dona",url:"#"};
+  if(!p.nome||!p.mercado||!(p.preco>0)||!p.foto||!p.validade){alert("Preencha produto, mercado, preço, foto e validade.");return}
+  manual.push(p);gravar("bk-manual",manual);fechar();render();
+};
+function telaCarrinho(){
+  const ps=produtosValidos(); const itens=Object.entries(carrinho).map(([id,q])=>({p:ps.find(x=>x.id===id),q})).filter(x=>x.p);
+  const total=itens.reduce((a,x)=>a+x.p.preco*x.q,0);
+  const porMercado={}; itens.forEach(x=>{(porMercado[x.p.mercado]??=[]).push(x)});
+  $("#conteudo").innerHTML=`<h2>Carrinho</h2><p class="sub">Itens separados por supermercado, total sempre fechado.</p>
+  ${itens.length?Object.entries(porMercado).map(([m,xs])=>`<h3>${m}</h3><div class="cards">
+    ${xs.map(x=>cardProduto(x.p,false)).join("")}</div>
+    <p>Subtotal ${m}: <b>${dinheiro(xs.reduce((a,x)=>a+x.p.preco*x.q,0))}</b></p>`).join("")
+    +`<h3>Total estimado: ${dinheiro(total)}</h3><button class="btn" onclick="ir('Análise')">Ver análise de onde comprar</button>`
+  :`<div class="vazio">Carrinho vazio. <button class="btn" onclick="ir('Mercados')">Ir aos Mercados</button></div>`}`;
+}
+function telaAnalise(){
+  const ps=produtosValidos(); const itens=Object.entries(carrinho).map(([id,q])=>({p:ps.find(x=>x.id===id),q})).filter(x=>x.p);
+  if(!itens.length){$("#conteudo").innerHTML=`<h2>Análise</h2><div class="vazio">Adicione itens no carrinho para comparar onde comprar.</div>`;return}
+  const linhas=itens.map(x=>{
+    const opcoes=ps.filter(p=>p.nome===x.p.nome).sort((a,b)=>a.preco-b.preco);
+    const melhor=opcoes[0], economia=(x.p.preco-melhor.preco)*x.q;
+    return `<tr><td>${x.p.nome} ×${x.q}</td><td>${x.p.mercado}<br>${dinheiro(x.p.preco)}</td>
+    <td><b>${melhor.mercado}</b><br>${dinheiro(melhor.preco)}</td><td>${economia>0?dinheiro(economia):"—"}</td></tr>`;
+  }).join("");
+  const totalAtual=itens.reduce((a,x)=>a+x.p.preco*x.q,0);
+  const totalMelhor=itens.reduce((a,x)=>a+Math.min(...ps.filter(p=>p.nome===x.p.nome).map(p=>p.preco))*x.q,0);
+  $("#conteudo").innerHTML=`<h2>Análise — onde comprar</h2>
+  <p class="sub">Comparação entre supermercados com preço real confirmado. Distância entra quando você informar o bairro na loja.</p>
+  <table><tr><th>Produto</th><th>No carrinho</th><th>Mais barato</th><th>Economia</th></tr>${linhas}</table>
+  <h3>Total no carrinho: ${dinheiro(totalAtual)} · comprando no mais barato: ${dinheiro(totalMelhor)} · economia ${dinheiro(totalAtual-totalMelhor)}</h3>`;
+}
+function listaSimples(titulo,sub,itens,chave,campos){
+  $("#conteudo").innerHTML=`<h2>${titulo}</h2><p class="sub">${sub}</p>
+  <div class="cards">${itens.map((x,i)=>`<article class="card"><h3>${x.nome||x.cliente||"Item"}</h3>
+    ${campos.map(c=>`<p class="fonte">${c}: ${x[c]??""}</p>`).join("")}
+    ${x.preco!==undefined?`<p class="preco">${x.preco>0?dinheiro(x.preco):"preço a cadastrar"}</p>`:""}
+    <button class="btn sec" onclick="remover('${chave}',${i})">Remover</button></article>`).join("")||'<div class="vazio">Nada cadastrado ainda.</div>'}</div>
+  <p><button class="btn" onclick="adicionar('${chave}')">+ Adicionar</button></p>`;
+}
+window.remover=(chave,i)=>{const m={catalogo,pedidos,caixa,receitas,promos};m[chave].splice(i,1);gravar("bk-"+chave,m[chave]);render()};
+window.adicionar=chave=>{
+  const nome=prompt("Nome:"); if(!nome)return;
+  const m={catalogo,pedidos,caixa,receitas,promos};
+  const item={nome};
+  if(chave==="catalogo"||chave==="caixa"){const v=parseFloat(prompt("Valor (R$):","0"));item.preco=isNaN(v)?0:v}
+  if(chave==="pedidos")item.status=prompt("Status:","Novo");
+  m[chave].push(item);gravar("bk-"+chave,m[chave]);render();
+};
+function render(){
+  nav(); barra();
+  if(aba==="Mercados")return telaMercados();
+  if(aba==="Carrinho")return telaCarrinho();
+  if(aba==="Análise")return telaAnalise();
+  if(aba==="Catálogo")return listaSimples("Catálogo","Produtos da loja.",catalogo,"catalogo",["obs"]);
+  if(aba==="Pedidos")return listaSimples("Pedidos","Encomendas da loja.",pedidos,"pedidos",["status"]);
+  if(aba==="Caixa")return listaSimples("Caixa","Entradas e saídas.",caixa,"caixa",[]);
+  if(aba==="Receitas")return listaSimples("Receitas","Receitas e custos — só itens com preço entram no custo.",receitas,"receitas",[]);
+  if(aba==="Promoções")return listaSimples("Promoções","Promoções da loja.",promos,"promos",[]);
+  const ps=produtosValidos();
+  $("#conteudo").innerHTML=`<h2>Início</h2><p class="sub">${LOJA.nome} · ${LOJA.cidade}</p>
+  <div class="cards">
+    <article class="card"><h3>Mercados</h3><p class="preco">${ps.length}</p><p class="fonte">produtos com foto e preço real · atualizado em ${MERCADOS_ATUALIZADO}</p><button class="btn" onclick="ir('Mercados')">Ver prateleira</button></article>
+    <article class="card"><h3>Pedidos</h3><p class="preco">${pedidos.length}</p><button class="btn sec" onclick="ir('Pedidos')">Abrir</button></article>
+    <article class="card"><h3>Catálogo</h3><p class="preco">${catalogo.length}</p><button class="btn sec" onclick="ir('Catálogo')">Abrir</button></article>
+    <article class="card"><h3>Carrinho</h3><p class="preco">${Object.values(carrinho).reduce((a,b)=>a+b,0)}</p><button class="btn sec" onclick="ir('Carrinho')">Abrir</button></article>
+  </div>`;
+}
+render();
