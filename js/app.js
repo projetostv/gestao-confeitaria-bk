@@ -3,11 +3,12 @@ const dinheiro=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const hoje=new Date(); hoje.setHours(0,0,0,0);
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const ler=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const gravar=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const gravar=(k,v)=>{localStorage.setItem(k,JSON.stringify(v));try{if(sb&&CHAVES_SYNC.includes(k))salvarNoBanco()}catch(e){}};
 let carrinho=ler("bk-carrinho",{}), manual=ler("bk-manual",[]),
     catalogo=ler("bk-catalogo",LOJA.catalogoInicial), pedidos=ler("bk-pedidos",[]),
     caixa=ler("bk-caixa",[]), receitas=ler("bk-receitas",[]), promos=ler("bk-promos",[]);
 if(catalogo.length&&catalogo.every(x=>!x.preco)){catalogo=LOJA.catalogoInicial;gravar("bk-catalogo",catalogo)}
+let catLoja="Tudo";
 let aba="Início", busca="", mercadoSel="Todos", catSel="Tudo de confeitaria",
     filtros={promo:false,ordem:"menor"}, limite=24;
 let aoVivo=[], aoVivoInfo=null, aoVivoErro="", carregandoAoVivo=false, jaBuscouAoVivo=false;
@@ -65,7 +66,7 @@ window.salvarWorker=()=>{
   gravar("bk-worker-url",v); jaBuscouAoVivo=true; buscarAoVivo("");
 };
 function nav(){ $("#nav").innerHTML=ABAS.map(n=>`<button class="${aba===n?"ativo":""}" onclick="ir('${n}')">${ICO[n]}<span>${n}</span></button>`).join(""); }
-window.ir=n=>{aba=n;render();window.scrollTo(0,0)};
+window.ir=n=>{aba=n;location.hash=norm(n);render();window.scrollTo(0,0)};
 function barra(){
   const itens=Object.entries(carrinho); const q=itens.reduce((a,[,v])=>a+v,0);
   const total=itens.reduce((a,[id,v])=>{const p=produtosValidos().find(x=>x.id===id);return a+(p?p.preco*v:0)},0);
@@ -209,12 +210,31 @@ window.adicionar=chave=>{
   if(chave==="pedidos")item.status=prompt("Status:","Novo");
   m[chave].push(item);gravar("bk-"+chave,m[chave]);render();
 };
+
+function telaCatalogo(){
+  const cats=["Tudo",...new Set(catalogo.map(x=>x.categoria).filter(Boolean))];
+  const lista=catalogo.map((x,i)=>({x,i})).filter(({x})=>catLoja==="Tudo"||x.categoria===catLoja);
+  $("#conteudo").innerHTML=`<div class="cat-cab"><span class="merc-ico">${ICO["Catálogo"]}</span><div><h2 style="margin:0">Catálogo</h2>
+  <p class="sub" style="margin:2px 0 0">${catalogo.length} produtos do site da B&K, com os preços das tabelas dela.</p></div></div>
+  <div class="cat-filtros">${cats.map(c=>`<button class="chip ${catLoja===c?"ativo":""}" onclick="catLoja='${c}';render()">${c}${c!=="Tudo"?` <b>${catalogo.filter(x=>x.categoria===c).length}</b>`:""}</button>`).join("")}</div>
+  <div class="prod-grid">${lista.map(({x,i})=>`<article class="prod">
+    <div class="prod-foto">${x.foto?`<img loading="lazy" src="${esc(x.foto)}" alt="${esc(x.nome)}">`:""}${x.categoria?`<span class="prod-cat">${esc(x.categoria)}</span>`:""}</div>
+    <div class="prod-corpo"><h3>${esc(x.nome)}</h3><p class="prod-obs">${esc((x.obs||"").replace(/^— /,""))}</p>
+    <div class="prod-rodape"><span class="prod-preco">${x.precoLabel&&x.precoLabel.startsWith("a partir")?`<small>a partir de</small>${esc(x.precoLabel.replace("a partir de ",""))}`:esc(x.precoLabel||dinheiro(x.preco))}</span>
+    <span class="prod-acoes"><button onclick="editarCatalogo(${i})">Editar</button><button onclick="remover('catalogo',${i})">Remover</button></span></div></div></article>`).join("")||'<div class="vazio">Nenhum produto nesta categoria.</div>'}</div>
+  <p style="margin-top:20px"><button class="btn" onclick="adicionar('catalogo')">+ Adicionar produto</button></p>`;
+}
+window.editarCatalogo=i=>{
+  const x=catalogo[i]; const nome=prompt("Nome do produto:",x.nome); if(!nome)return;
+  const v=parseFloat(prompt("Preço (R$):",x.preco)); if(!isNaN(v)){x.preco=v;x.precoLabel=dinheiro(v)}
+  x.nome=nome; gravar("bk-catalogo",catalogo); render();
+};
 function render(){
   nav(); barra();
   if(aba==="Mercados")return telaMercados();
   if(aba==="Carrinho")return telaCarrinho();
   if(aba==="Análise")return telaAnalise();
-  if(aba==="Catálogo")return listaSimples("Catálogo","Produtos do site da B&K, com os preços das tabelas dela.",catalogo,"catalogo",["obs"]);
+  if(aba==="Catálogo")return telaCatalogo();
   if(aba==="Pedidos")return listaSimples("Pedidos","Encomendas da B&K. "+LOJA.prazos+".",pedidos,"pedidos",["status"]);
   if(aba==="Caixa")return listaSimples("Caixa","Entradas e saídas.",caixa,"caixa",[]);
   if(aba==="Receitas")return listaSimples("Receitas","Receitas e custos — só itens com preço entram no custo.",receitas,"receitas",[]);
@@ -232,4 +252,55 @@ function render(){
     <article class="card"><h3>Carrinho</h3><p class="preco">${Object.values(carrinho).reduce((a,b)=>a+b,0)}</p><button class="btn sec" onclick="ir('Carrinho')">Abrir</button></article>
   </div>`;
 }
+
+// ===== Banco (Supabase): tudo salvo na nuvem, igual à barbearia =====
+const CHAVES_SYNC=["bk-catalogo","bk-pedidos","bk-caixa","bk-receitas","bk-promos","bk-carrinho","bk-manual"];
+let sb=null, salvandoBanco=null;
+function estadoBanco(txt){const e=document.querySelector("#estadoBanco");if(e)e.textContent=txt}
+async function sincronizarBanco(){
+  if(!window.BANCO||!window.supabase){estadoBanco("Salvo neste aparelho");return}
+  sb=window.supabase.createClient(BANCO.url,BANCO.anonKey);
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session)return telaLogin();
+  await carregarDoBanco();
+}
+function telaLogin(){
+  $("#conteudo").innerHTML=`<div style="max-width:420px;margin:8vh auto;background:#fff;border:1px solid #f0ddc4;border-radius:20px;padding:28px;box-shadow:0 10px 30px #e3061318;text-align:center">
+  <img src="assets/logo-bk.png" alt="B&K" style="width:150px">
+  <h2 style="margin:10px 0 4px">Gestão B&K</h2><p class="sub">Entre pra ver tudo salvo na nuvem.</p>
+  <label style="display:block;text-align:left;margin-top:12px">Email</label><input id="loginEmail" type="email" autocomplete="username" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #f0c9a8;border-radius:12px">
+  <label style="display:block;text-align:left;margin-top:12px">Senha</label><input id="loginSenha" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #f0c9a8;border-radius:12px">
+  <p id="loginErro" style="color:#e30613;font-weight:700"></p>
+  <button class="btn" style="width:100%" onclick="entrar()">Entrar</button></div>`;
+  $("#nav").innerHTML="";
+}
+window.entrar=async()=>{
+  const email=$("#loginEmail").value.trim(),senha=$("#loginSenha").value;
+  const {error}=await sb.auth.signInWithPassword({email,password:senha});
+  if(error){$("#loginErro").textContent="Email ou senha não conferem.";return}
+  await carregarDoBanco();
+};
+async function carregarDoBanco(){
+  estadoBanco("Carregando da nuvem…");
+  const {data,error}=await sb.from("gestao_confeitaria").select("dados").eq("loja_slug",BANCO.slug).maybeSingle();
+  if(error){estadoBanco("Banco não respondeu — salvo neste aparelho");render();return}
+  if(data&&data.dados&&Object.keys(data.dados).length){
+    CHAVES_SYNC.forEach(k=>{if(data.dados[k]!==undefined)localStorage.setItem(k,JSON.stringify(data.dados[k]))});
+    carrinho=ler("bk-carrinho",{});manual=ler("bk-manual",[]);catalogo=ler("bk-catalogo",LOJA.catalogoInicial);
+    pedidos=ler("bk-pedidos",[]);caixa=ler("bk-caixa",[]);receitas=ler("bk-receitas",[]);promos=ler("bk-promos",[]);
+    estadoBanco("Tudo salvo na nuvem");
+  }else{estadoBanco("Tudo salvo na nuvem");salvarNoBanco()}
+  render();
+}
+function salvarNoBanco(){
+  if(!sb)return;
+  clearTimeout(salvandoBanco);
+  salvandoBanco=setTimeout(async()=>{
+    const dados={};CHAVES_SYNC.forEach(k=>dados[k]=ler(k,null));
+    const {error}=await sb.from("gestao_confeitaria").upsert({loja_slug:BANCO.slug,dados,atualizado_em:new Date().toISOString()});
+    estadoBanco(error?"Falha ao salvar na nuvem":"Tudo salvo na nuvem");
+  },600);
+}
+const abaHash=ABAS.find(n=>norm(n)===location.hash.slice(1)); if(abaHash)aba=abaHash;
 render();
+sincronizarBanco();
